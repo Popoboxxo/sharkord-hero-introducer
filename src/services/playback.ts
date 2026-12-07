@@ -2,6 +2,17 @@ import type { PluginContext, TInvokerContext } from "@sharkord/plugin-sdk";
 import type { PluginState } from "../types";
 import { resolveVoiceActions } from "../utils/voice-compat";
 
+/**
+ * Clamps the lead-in delay: the intro stream is created before ffmpeg starts, but
+ * the client only attaches a consumer some time after the voice join. Playing
+ * immediately means the 1.8 s intro is over before anyone is listening (measured:
+ * consumer transport connected after the producer was already sending).
+ */
+export function resolveLeadIn(raw: number): number {
+  if (!Number.isFinite(raw)) return 0;
+  return Math.max(0, Math.min(10_000, Math.round(raw)));
+}
+
 export async function playAudio(
   state: PluginState,
   channelId: number,
@@ -80,6 +91,12 @@ export async function playAudio(
     `rtp://${rtpTargetHost}:${rtpPort}?pkt_size=1200`,
   ];
   debugLog(`ffmpeg args: ${ffmpegArgs.slice(1).join(" ")}`);
+
+  const leadInMs = resolveLeadIn(settings.get("leadInMs"));
+  if (leadInMs > 0) {
+    debugLog(`Lead-in ${leadInMs} ms — listening for a consumer before the first packet`);
+    await new Promise((resolve) => setTimeout(resolve, leadInMs));
+  }
 
   const ffmpeg = Bun.spawn({
     cmd: ffmpegArgs,

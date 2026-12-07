@@ -122,6 +122,13 @@ export async function initializePluginState(ctx: PluginContext): Promise<PluginS
       defaultValue: true,
     },
     {
+      key: "leadInMs",
+      name: "Lead-in before playback (ms)",
+      description: "Delay between creating the intro stream and starting ffmpeg, so listeners can attach a consumer first.",
+      type: "number",
+      defaultValue: 2500,
+    },
+    {
       key: "debug",
       name: "Debug mode",
       description: "When enabled, detailed debug information is logged.",
