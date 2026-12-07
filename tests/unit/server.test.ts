@@ -34,6 +34,8 @@ describe("MockPluginContext", () => {
 
   it("[REQ-LIFE-001] should provide a working mock context", () => {
     expect(ctx.path).toBeDefined();
+    expect(ctx.dataPath).toBeDefined();
+    expect(typeof ctx.dataPath).toBe("string");
     expect(typeof ctx.log).toBe("function");
     expect(typeof ctx.debug).toBe("function");
     expect(typeof ctx.error).toBe("function");
