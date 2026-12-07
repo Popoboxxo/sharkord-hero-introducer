@@ -61,7 +61,7 @@ function ManageIntroButton() {
   return <IconButton icon={ICON} title="Manage your intro (/hero-set-me, /hero-search-music)" onClick={() => {}} />;
 }
 
-/** FULL_SCREEN — admin panel. */
+/** pages:hero "Intros" — admin panel, opened from its own sidebar button. */
 function HeroPanel() {
   const s = useHero(4000);
   return (
@@ -94,5 +94,13 @@ export const components = {
   // chat_actions deliberately not registered (PLUGIN-UI-RULES R7): the composer
   // action cluster is shrink-0 in the host, so every plugin button there squeezes
   // the input. Intro management lives in the Hero panel and the home card.
-  full_screen: [HeroPanel],
+  //
+  // full_screen deliberately not registered (PLUGIN-UI-RULES R8): FULL_SCREEN is
+  // exclusive, one plugin per installation owns it (currently vid-with-friends).
+  // The intros panel is a page instead - see `pages` below.
 };
+
+// pages are the host's shape for a plugin's own area (parsePluginPages,
+// packages/shared/src/plugins/components.ts: { id, label, component, icon? }).
+// Same access to the intros as the home card, but as a full view of its own.
+export const pages = [{ id: "hero", label: "Intros", icon: "🎧", component: HeroPanel }];
