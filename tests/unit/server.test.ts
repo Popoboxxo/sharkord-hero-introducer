@@ -62,7 +62,7 @@ interface CommandDefinition {
   name: string;
   description: string;
   args: unknown[];
-  execute: (...args: unknown[]) => Promise<string>;
+  executes: (...args: unknown[]) => Promise<string>;
 }
 
 async function loadPlugin(tmpDir: string) {
@@ -138,7 +138,7 @@ describe("Plugin onLoad – commands & data", () => {
     it("[REQ-CMD-004] should reject non-.mp3/.mpeg file names", async () => {
       const { commands } = await loadPlugin(tmpDir);
       const heroSet = commands.get("hero-set")!;
-      const result = await heroSet.execute(
+      const result = await heroSet.executes(
         {},
         { displayName: "TestUser", audioFileName: "intro.wav" },
       );
@@ -154,7 +154,7 @@ describe("Plugin onLoad – commands & data", () => {
 
       const { commands } = await loadPlugin(tmpDir);
       const heroSet = commands.get("hero-set")!;
-      const result = await heroSet.execute(
+      const result = await heroSet.executes(
         {},
         { displayName: "TestUser", audioFileName: "missing.mp3" },
       );
@@ -168,7 +168,7 @@ describe("Plugin onLoad – commands & data", () => {
 
       const { commands } = await loadPlugin(tmpDir);
       const heroSet = commands.get("hero-set")!;
-      const result = await heroSet.execute(
+      const result = await heroSet.executes(
         {},
         { displayName: "TestUser", audioFileName: "intro.mp3" },
       );
@@ -188,7 +188,7 @@ describe("Plugin onLoad – commands & data", () => {
 
       const { commands } = await loadPlugin(tmpDir);
       const heroSet = commands.get("hero-set")!;
-      const result = await heroSet.execute(
+      const result = await heroSet.executes(
         {},
         { displayName: "MpegUser", audioFileName: "intro.mpeg" },
       );
@@ -214,7 +214,7 @@ describe("Plugin onLoad – commands & data", () => {
 
       const { commands } = await loadPlugin(tmpDir);
       const heroRemove = commands.get("hero-remove")!;
-      const result = await heroRemove.execute({}, { displayName: "TestUser" });
+      const result = await heroRemove.executes({}, { displayName: "TestUser" });
       expect(result).toContain("Intro removed for TestUser");
 
       // Verify persistence
@@ -226,7 +226,7 @@ describe("Plugin onLoad – commands & data", () => {
     it("[REQ-CMD-005] should return info when no mapping exists for the display name", async () => {
       const { commands } = await loadPlugin(tmpDir);
       const heroRemove = commands.get("hero-remove")!;
-      const result = await heroRemove.execute({}, { displayName: "UnknownUser" });
+      const result = await heroRemove.executes({}, { displayName: "UnknownUser" });
       expect(result).toContain("No intro configured for UnknownUser");
     });
   });
@@ -243,7 +243,7 @@ describe("Plugin onLoad – commands & data", () => {
 
       const { commands } = await loadPlugin(tmpDir);
       const heroList = commands.get("hero-list")!;
-      const result = await heroList.execute({});
+      const result = await heroList.executes({});
 
       expect(result).toContain("Alice: alice-intro.mp3");
       expect(result).toContain("Bob: bob-theme.mp3");
@@ -252,7 +252,7 @@ describe("Plugin onLoad – commands & data", () => {
     it("[REQ-CMD-006] should return info when no mappings exist", async () => {
       const { commands } = await loadPlugin(tmpDir);
       const heroList = commands.get("hero-list")!;
-      const result = await heroList.execute({});
+      const result = await heroList.executes({});
       expect(result).toContain("No intro mappings configured yet");
     });
   });
@@ -268,7 +268,7 @@ describe("Plugin onLoad – commands & data", () => {
 
       const { commands } = await loadPlugin(tmpDir);
       const heroFiles = commands.get("hero-files")!;
-      const result = await heroFiles.execute({});
+      const result = await heroFiles.executes({});
 
       expect(result).toContain("intro.mp3");
       expect(result).toContain("theme.mpeg");
@@ -278,7 +278,7 @@ describe("Plugin onLoad – commands & data", () => {
     it("[REQ-CMD-007] should return info when no audio files exist", async () => {
       const { commands } = await loadPlugin(tmpDir);
       const heroFiles = commands.get("hero-files")!;
-      const result = await heroFiles.execute({});
+      const result = await heroFiles.executes({});
       expect(result).toContain("No audio files found");
     });
   });
@@ -321,9 +321,33 @@ describe("Plugin onLoad – commands & data", () => {
     });
   });
 
-  // -- REQ-CORE-001: voice:user_joined triggers auto-intro -----------------
+  // -- REQ-CORE-001: user:joined_voice triggers auto-intro -----------------
+  // SDK 2: the voice event is `user:joined_voice` with payload
+  // `{ userId, channelId }` — no username. The handler resolves the name from
+  // the user cache, so each test seeds it (user-cache.json on disk).
+  //
+  // Auto-intro goes through the playback queue, which awaits ffmpeg's exit.
+  // Bun.spawn is mocked here (like play-audio.test.ts) so the pipeline runs
+  // without a real ffmpeg and the awaited exit resolves immediately.
 
-  describe("voice:user_joined handler", () => {
+  let originalSpawn: typeof Bun.spawn;
+
+  function installSpawnMock(): void {
+    originalSpawn = Bun.spawn;
+    (Bun as any).spawn = () => ({
+      pid: 12345,
+      kill: mock(() => {}),
+      exited: Promise.resolve(0),
+      stderr: new ReadableStream({ start(c) { c.close(); } }),
+      stdout: null,
+      stdin: null,
+    });
+  }
+
+  describe("user:joined_voice handler", () => {
+    beforeEach(installSpawnMock);
+    afterEach(() => { (Bun as any).spawn = originalSpawn; });
+
     it("[REQ-CORE-001] should start intro playback when mapping exists", async () => {
       process.env.HERO_INTRO_DELAY_MS = "0";
 
@@ -334,6 +358,10 @@ describe("Plugin onLoad – commands & data", () => {
         path.join(dataDir, "music-map.json"),
         JSON.stringify({ Alice: "alice.mp3" }),
       );
+      await fs.writeFile(
+        path.join(dataDir, "user-cache.json"),
+        JSON.stringify({ "900": "Alice" }),
+      );
 
       const { ctx, settings, events } = await loadPlugin(tmpDir);
       settings.get = mock((key: string) => {
@@ -342,9 +370,9 @@ describe("Plugin onLoad – commands & data", () => {
         if (key === "volume") return 25;
         return undefined;
       });
-      const voiceJoinedHandler = events.get("voice:user_joined")!;
+      const voiceJoinedHandler = events.get("user:joined_voice")!;
 
-      await voiceJoinedHandler({ channelId: 5, userId: 900, username: "Alice" });
+      await voiceJoinedHandler({ channelId: 5, userId: 900 });
       await new Promise((resolve) => setTimeout(resolve, 0));
 
       const getRouterCalls = (ctx.actions.voice.getRouter as ReturnType<typeof mock>).mock.calls;
@@ -359,6 +387,10 @@ describe("Plugin onLoad – commands & data", () => {
 
       await fs.mkdir(dataDir, { recursive: true });
       await fs.mkdir(musicDir, { recursive: true });
+      await fs.writeFile(
+        path.join(dataDir, "user-cache.json"),
+        JSON.stringify({ "901": "NoMap" }),
+      );
 
       const { ctx, settings, events } = await loadPlugin(tmpDir);
       settings.get = mock((key: string) => {
@@ -367,9 +399,9 @@ describe("Plugin onLoad – commands & data", () => {
         if (key === "volume") return 25;
         return undefined;
       });
-      const voiceJoinedHandler = events.get("voice:user_joined")!;
+      const voiceJoinedHandler = events.get("user:joined_voice")!;
 
-      await voiceJoinedHandler({ channelId: 5, userId: 901, username: "NoMap" });
+      await voiceJoinedHandler({ channelId: 5, userId: 901 });
       await new Promise((resolve) => setTimeout(resolve, 0));
 
       const getRouterCalls = (ctx.actions.voice.getRouter as ReturnType<typeof mock>).mock.calls;
@@ -388,6 +420,10 @@ describe("Plugin onLoad – commands & data", () => {
         path.join(dataDir, "music-map.json"),
         JSON.stringify({ Alice: "alice.mp3" }),
       );
+      await fs.writeFile(
+        path.join(dataDir, "user-cache.json"),
+        JSON.stringify({ "902": "Alice" }),
+      );
 
       const { ctx, settings, events } = await loadPlugin(tmpDir);
       settings.get = mock((key: string) => {
@@ -396,9 +432,9 @@ describe("Plugin onLoad – commands & data", () => {
         if (key === "volume") return 25;
         return undefined;
       });
-      const voiceJoinedHandler = events.get("voice:user_joined")!;
+      const voiceJoinedHandler = events.get("user:joined_voice")!;
 
-      await voiceJoinedHandler({ channelId: 999, userId: 902, username: "Alice" });
+      await voiceJoinedHandler({ channelId: 999, userId: 902 });
       await new Promise((resolve) => setTimeout(resolve, 0));
 
       const getRouterCalls = (ctx.actions.voice.getRouter as ReturnType<typeof mock>).mock.calls;
@@ -408,9 +444,12 @@ describe("Plugin onLoad – commands & data", () => {
     });
   });
 
-  // -- REQ-CORE-015: voice:user_left cleanup -------------------------------
+  // -- REQ-CORE-015: user:left_voice cleanup -------------------------------
 
-  describe("voice:user_left handler", () => {
+  describe("user:left_voice handler", () => {
+    beforeEach(installSpawnMock);
+    afterEach(() => { (Bun as any).spawn = originalSpawn; });
+
     it("[REQ-CORE-015] should stop active intro for user in channel", async () => {
       process.env.HERO_INTRO_DELAY_MS = "0";
 
@@ -421,6 +460,10 @@ describe("Plugin onLoad – commands & data", () => {
         path.join(dataDir, "music-map.json"),
         JSON.stringify({ Alice: "alice.mp3" }),
       );
+      await fs.writeFile(
+        path.join(dataDir, "user-cache.json"),
+        JSON.stringify({ "903": "Alice" }),
+      );
 
       const { ctx, settings, events } = await loadPlugin(tmpDir);
       settings.get = mock((key: string) => {
@@ -429,10 +472,10 @@ describe("Plugin onLoad – commands & data", () => {
         if (key === "volume") return 25;
         return undefined;
       });
-      const voiceJoinedHandler = events.get("voice:user_joined")!;
-      const voiceLeftHandler = events.get("voice:user_left")!;
+      const voiceJoinedHandler = events.get("user:joined_voice")!;
+      const voiceLeftHandler = events.get("user:left_voice")!;
 
-      await voiceJoinedHandler({ channelId: 5, userId: 903, username: "Alice" });
+      await voiceJoinedHandler({ channelId: 5, userId: 903 });
       await new Promise((resolve) => setTimeout(resolve, 0));
       await voiceLeftHandler({ channelId: 5, userId: 903 });
 
@@ -460,7 +503,7 @@ describe("Plugin onLoad – commands & data", () => {
       const heroSetMe = commands.get("hero-set-me")!;
       expect(heroSetMe).toBeDefined();
 
-      const result = await heroSetMe.execute(
+      const result = await heroSetMe.executes(
         { userId: 42, currentVoiceChannelId: 1 },
         { audioFileName: "my-intro.mp3" },
       );
@@ -482,7 +525,7 @@ describe("Plugin onLoad – commands & data", () => {
       const heroSetMe = commands.get("hero-set-me")!;
       expect(heroSetMe).toBeDefined();
 
-      const result = await heroSetMe.execute(
+      const result = await heroSetMe.executes(
         { userId: 9999, currentVoiceChannelId: 1 },
         { audioFileName: "my-intro.mp3" },
       );
@@ -501,7 +544,7 @@ describe("Plugin onLoad – commands & data", () => {
       const heroSetMe = commands.get("hero-set-me")!;
       expect(heroSetMe).toBeDefined();
 
-      const result = await heroSetMe.execute(
+      const result = await heroSetMe.executes(
         { userId: 42, currentVoiceChannelId: 1 },
         { audioFileName: "intro.wav" },
       );
@@ -532,7 +575,7 @@ describe("Plugin onLoad – commands & data", () => {
       const heroPlayMe = commands.get("hero-play-me")!;
       expect(heroPlayMe).toBeDefined();
 
-      const result = await heroPlayMe.execute(
+      const result = await heroPlayMe.executes(
         { userId: 42, currentVoiceChannelId: 5 },
       );
 
@@ -552,7 +595,7 @@ describe("Plugin onLoad – commands & data", () => {
       const heroPlayMe = commands.get("hero-play-me")!;
       expect(heroPlayMe).toBeDefined();
 
-      const result = await heroPlayMe.execute(
+      const result = await heroPlayMe.executes(
         { userId: 42, currentVoiceChannelId: 5 },
       );
 
@@ -575,7 +618,7 @@ describe("Plugin onLoad – commands & data", () => {
       expect(heroPlayMe).toBeDefined();
 
       // No currentVoiceChannelId → error
-      const result = await heroPlayMe.execute(
+      const result = await heroPlayMe.executes(
         { userId: 42 },
       );
 
@@ -587,7 +630,7 @@ describe("Plugin onLoad – commands & data", () => {
       const heroPlayMe = commands.get("hero-play-me")!;
       expect(heroPlayMe).toBeDefined();
 
-      const result = await heroPlayMe.execute(
+      const result = await heroPlayMe.executes(
         { userId: 9999, currentVoiceChannelId: 5 },
       );
 
@@ -611,7 +654,7 @@ describe("Plugin onLoad – commands & data", () => {
       const heroPlay = commands.get("hero-play")!;
       expect(heroPlay).toBeDefined();
 
-      const result = await heroPlay.execute(
+      const result = await heroPlay.executes(
         { userId: 1, currentVoiceChannelId: 5 },
         { displayName: "Alice" },
       );
@@ -625,7 +668,7 @@ describe("Plugin onLoad – commands & data", () => {
       const heroPlay = commands.get("hero-play")!;
       expect(heroPlay).toBeDefined();
 
-      const result = await heroPlay.execute(
+      const result = await heroPlay.executes(
         { userId: 1, currentVoiceChannelId: 5 },
         { displayName: "UnknownUser" },
       );
@@ -641,7 +684,7 @@ describe("Plugin onLoad – commands & data", () => {
       const heroPlay = commands.get("hero-play")!;
       expect(heroPlay).toBeDefined();
 
-      const result = await heroPlay.execute(
+      const result = await heroPlay.executes(
         { userId: 1, currentVoiceChannelId: 5 },
         { displayName: "vibecodin" },
       );
@@ -660,7 +703,7 @@ describe("Plugin onLoad – commands & data", () => {
       const heroPlay = commands.get("hero-play")!;
       expect(heroPlay).toBeDefined();
 
-      const result = await heroPlay.execute(
+      const result = await heroPlay.executes(
         { userId: 1, currentVoiceChannelId: 5 },
         { displayName: "Alice" },
       );
@@ -682,7 +725,7 @@ describe("Plugin onLoad – commands & data", () => {
       expect(heroPlay).toBeDefined();
 
       // No currentVoiceChannelId
-      const result = await heroPlay.execute(
+      const result = await heroPlay.executes(
         { userId: 1 },
         { displayName: "Alice" },
       );

@@ -3,6 +3,12 @@ import fs from "fs";
 import os from "os";
 import path from "path";
 
+// INTRO_DELAY_MS (src/utils/helpers.ts) is read from the environment once, at
+// first module evaluation. Tests must not wait the 5 s production default for
+// auto-intro, and this helper is imported by every test file before any src
+// module, so the override is set here instead of per test.
+process.env.HERO_INTRO_DELAY_MS ??= "0";
+
 // ---------------------------------------------------------------------------
 // Mock PluginContext for unit testing
 // ---------------------------------------------------------------------------

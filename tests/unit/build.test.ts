@@ -34,11 +34,11 @@ describe("Build", () => {
     expect(stat.isFile()).toBe(true);
   });
 
-  it("[REQ-LIFE-003] should produce a valid manifest.json (sdkVersion 1)", async () => {
+  it("[REQ-LIFE-003] should produce a valid manifest.json (sdkVersion 2)", async () => {
     const raw = await fs.readFile(path.join(DIST, "manifest.json"), "utf8");
     const manifest = JSON.parse(raw);
     expect(manifest.id).toBe("sharkord-hero-introducer");
-    expect(manifest.sdkVersion).toBe(1);
+    expect(manifest.sdkVersion).toBe(2);
   });
 
   it("[REQ-LIFE-003] should export onLoad/onUnload as ESM from server/index.js", async () => {
