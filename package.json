@@ -21,7 +21,8 @@
     "reqs:validate": "doorstop"
   },
   "devDependencies": {
-    "@sharkord/plugin-sdk": "0.0.22",
+    "@sharkord/plugin-sdk": "0.0.33",
+    "@sharkord/shared": "0.0.33",
     "@types/bun": "latest",
     "@types/react": "^19.2.14"
   },

@@ -1,4 +1,13 @@
 import { mock } from "bun:test";
+import fs from "fs";
+import os from "os";
+import path from "path";
+
+// INTRO_DELAY_MS (src/utils/helpers.ts) is read from the environment once, at
+// first module evaluation. Tests must not wait the 5 s production default for
+// auto-intro, and this helper is imported by every test file before any src
+// module, so the override is set here instead of per test.
+process.env.HERO_INTRO_DELAY_MS ??= "0";
 
 // ---------------------------------------------------------------------------
 // Mock PluginContext for unit testing
@@ -50,6 +59,12 @@ export interface MockStream {
 
 export interface MockPluginContext {
   path: string;
+  dataPath: string;
+  logger: {
+    log: ReturnType<typeof mock>;
+    debug: ReturnType<typeof mock>;
+    error: ReturnType<typeof mock>;
+  };
   log: ReturnType<typeof mock>;
   debug: ReturnType<typeof mock>;
   error: ReturnType<typeof mock>;
@@ -66,6 +81,7 @@ export interface MockPluginContext {
     enable: ReturnType<typeof mock>;
   };
   actions: {
+    register: ReturnType<typeof mock>;
     voice: {
       getRouter: ReturnType<typeof mock>;
       getListenInfo: ReturnType<typeof mock>;
@@ -89,16 +105,57 @@ export interface MockCaptures {
 }
 
 /**
+ * Temp roots handed out by createMockPluginContext, removed when the test
+ * process exits so the suite does not litter os.tmpdir().
+ */
+const tempRoots: string[] = [];
+let cleanupRegistered = false;
+
+function makeTempRoot(): string {
+  if (!cleanupRegistered) {
+    cleanupRegistered = true;
+    process.on("exit", () => {
+      for (const dir of tempRoots) {
+        try {
+          fs.rmSync(dir, { recursive: true, force: true });
+        } catch {
+          // best effort: a leftover temp dir must never fail the run
+        }
+      }
+    });
+  }
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "sharkord-hero-ctx-"));
+  tempRoots.push(dir);
+  return dir;
+}
+
+/**
  * Creates a fresh MockPluginContext with sensible defaults.
  *
  * `settings.register` resolves to a MockSettings object with `get`/`set`.
+ *
+ * `dataPath` (SDK 2) is always a real temp directory: tests that write files
+ * never touch the repo. It defaults to `path` when only `path` is overridden,
+ * because every caller passes a temp dir there and the tests expect the
+ * plugin's data next to the plugin folder.
  *
  * Returns `captures` for inspecting what playAudio() passed to transport,
  * producer, router, createStream, and Bun.spawn.
  */
 export function createMockPluginContext(
-  overrides: Partial<{ path: string }> = {},
+  overrides: Partial<{ path: string; dataPath: string }> = {},
 ): { ctx: MockPluginContext; settings: MockSettings; captures: MockCaptures } {
+  const pathOverride = overrides.path;
+  const tempRoot = pathOverride ?? makeTempRoot();
+  const dataPath = overrides.dataPath ?? tempRoot;
+  fs.mkdirSync(tempRoot, { recursive: true });
+
+  // SDK 2: log/debug/error are deprecated aliases of logger.*; share the same
+  // mock functions so assertions on either name see every call.
+  const logMock = mock(() => {});
+  const debugMock = mock(() => {});
+  const errorMock = mock(() => {});
+
   const settingsObj: MockSettings = {
     get: mock((key: string) => {
       if (key === "enabled") return true;
@@ -148,10 +205,16 @@ export function createMockPluginContext(
   const mockStream: MockStream = { remove: mock(() => {}) };
 
   const ctx: MockPluginContext = {
-    path: overrides.path ?? "/tmp/sharkord-hero-introducer-test",
-    log: mock(() => {}),
-    debug: mock(() => {}),
-    error: mock(() => {}),
+    path: tempRoot,
+    dataPath,
+    logger: {
+      log: logMock,
+      debug: debugMock,
+      error: errorMock,
+    },
+    log: logMock,
+    debug: debugMock,
+    error: errorMock,
     settings: {
       register: mock(async () => settingsObj),
     },
@@ -165,6 +228,7 @@ export function createMockPluginContext(
       enable: mock(() => {}),
     },
     actions: {
+      register: mock(() => {}),
       voice: {
         getRouter: mock(() => mockRouter),
         getListenInfo: mock(async () => ({

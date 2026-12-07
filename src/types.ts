@@ -24,12 +24,12 @@ export type VoiceChannelGuardResult =
   | { ok: true; channelId: number }
   | { ok: false; message: string };
 
-export interface HeroSettings {
+export type HeroSettings = {
   get(key: "oncePerDay"): boolean;
   get(key: "debug"): boolean;
   get(key: "volume"): number;
   set(key: "volume", value: number): void;
-}
+};
 
 export interface PluginState {
   ctx: PluginContext;

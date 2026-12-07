@@ -4,17 +4,18 @@ import type { PluginState } from "../types";
 export function registerHeroVolumeCommand(state: PluginState): void {
   const { ctx, settings, debugLog } = state;
 
-  ctx.commands.register<{ level?: number | string }>({
+  ctx.commands.register({
     name: "hero-volume",
     description: "Show or set the intro playback volume (0-100). Usage: /hero-volume [level]",
     args: [
       { name: "level", type: "number", description: "Volume percentage from 0 to 100. Omit to show the current value.", required: false, sensitive: false },
     ],
-    async execute(invokerCtx: TInvokerContext, args: { level?: number | string }) {
-      const invokerUserId = (invokerCtx as Record<string, unknown>).userId;
-      debugLog(`/hero-volume called — userId=${invokerUserId}, level=${args.level ?? "<none>"}`);
+    async executes(invokerCtx: TInvokerContext, rawArgs: unknown) {
+      const { level: rawLevel } = rawArgs as { level?: number | string };
+      const invokerUserId = invokerCtx.userId;
+      debugLog(`/hero-volume called — userId=${invokerUserId}, level=${rawLevel ?? "<none>"}`);
 
-      const raw = args.level;
+      const raw = rawLevel;
       if (raw === undefined || raw === null || raw === "") {
         const current = settings.get("volume");
         return `Current intro volume: ${current}%.`;

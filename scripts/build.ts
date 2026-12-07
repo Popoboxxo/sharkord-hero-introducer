@@ -42,13 +42,13 @@ async function main() {
     name: sk.name || "Hero Introducer",
     author: sk.author || "Unknown",
     description: (sk.description || pkg.description || PLUGIN_NAME).trim(),
-    sdkVersion: 1,
+    sdkVersion: 2,
     version: pkg.version,
   };
   if (isUrl(sk.homepage || pkg.homepage)) manifest.homepage = sk.homepage || pkg.homepage;
   if (isUrl(sk.logo)) manifest.logo = sk.logo;
   writeFileSync(join(OUTDIR, "manifest.json"), JSON.stringify(manifest, null, 2));
-  console.log(`✓ manifest.json (v${manifest.version}, sdk=1)`);
+  console.log(`✓ manifest.json (v${manifest.version}, sdk=2)`);
 
   if (existsSync("logo.png")) copyFileSync("logo.png", join(OUTDIR, "logo.png"));
   mkdirSync(join(OUTDIR, "bin"), { recursive: true });

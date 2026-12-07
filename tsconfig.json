@@ -6,11 +6,7 @@
     "strict": true,
     "skipLibCheck": true,
     "jsx": "react-jsx",
-    "types": ["bun-types"],
-    "baseUrl": ".",
-    "paths": {
-      "@sharkord/plugin-sdk": ["src/vendor/sharkord-plugin-sdk.d.ts"]
-    }
+    "types": ["bun-types"]
   },
   "include": [
     "src/**/*.ts",

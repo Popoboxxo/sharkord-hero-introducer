@@ -1,4 +1,4 @@
-import type { PluginContext } from "@sharkord/plugin-sdk";
+import type { PluginContext, UnloadPluginContext } from "@sharkord/plugin-sdk";
 import { initializePluginState } from "./services/init";
 import { registerVoiceEvents } from "./handlers/voice-events";
 import { registerUserEvents } from "./handlers/user-events";
@@ -11,6 +11,10 @@ import { registerHeroDebugCommand } from "./commands/hero-debug";
 import { registerHeroVolumeCommand } from "./commands/hero-volume";
 import { readJsonFile } from "./utils/json-io";
 import type { MusicMap } from "./types";
+
+// Runs BEFORE onLoad when the installed version differs from the last one
+// that ran. Defined next to the data layout it migrates.
+export { onUpgrade } from "./services/init";
 
 export async function onLoad(ctx: PluginContext) {
   ctx.log("Hero Introducer loaded");
@@ -26,10 +30,10 @@ export async function onLoad(ctx: PluginContext) {
   registerHeroVolumeCommand(state);
 
   // Server action consumed by the client UI (status badge / admin panel).
-  (ctx as unknown as { actions?: { register?: (a: unknown) => void } }).actions?.register?.({
+  ctx.actions.register({
     name: "hero:state",
     description: "Return Hero Introducer status (intro count, active channels).",
-    async execute() {
+    async executes() {
       const map = await readJsonFile<MusicMap>(state.musicMapFile, {});
       return {
         introCount: Object.keys(map).length,
@@ -43,6 +47,6 @@ export async function onLoad(ctx: PluginContext) {
   ctx.log("Hero Introducer ready");
 }
 
-export function onUnload(ctx: PluginContext) {
+export function onUnload(ctx: UnloadPluginContext) {
   ctx.log("Hero Introducer unloaded");
 }

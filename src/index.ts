@@ -1,18 +1,11 @@
-import { PluginConfig, PluginContext } from "@sharkord/plugin-sdk";
-import { onLoad, onUnload } from "./server";
-import pkg from "../package.json" with { type: "json" };
+// SDK 2 entry point (Sharkord v0.0.33).
+//
+// The host loader imports this module and requires named exports:
+//   onLoad    (mandatory)
+//   onUnload  (optional)
+//   onUpgrade (optional, runs BEFORE onLoad when the installed version changed)
+//
+// There is no default export and no plugin-config factory. Metadata (name,
+// version, logo, description) comes from the manifest.json written by the build.
 
-export default function plugin(context: PluginContext): PluginConfig {
-  context.log(`🔌 sharkord-hero-introducer loaded`);
-
-  return {
-    name: "sharkord-hero-introducer",
-    version: pkg.version,
-    onLoad() {
-      return onLoad(context);
-    },
-    onUnload() {
-      return onUnload(context);
-    },
-  };
-}
+export { onLoad, onUnload, onUpgrade } from "./server";
