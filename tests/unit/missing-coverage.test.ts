@@ -319,8 +319,8 @@ describe("Missing Coverage Tests", () => {
   // REQ-CFG-002: oncePerDay setting
   // NOTE: oncePerDay logic is currently unused since user:joined no longer
   // triggers auto-intro (BUG-002 fix). The setting registration is still
-  // tested via REQ-CFG-004. When voice:user_joined is available and auto-
-  // intro is re-enabled, these tests should be restored.
+  // tested via REQ-CFG-004. Auto-intro on voice join now hangs off
+  // `user:joined_voice` (SDK 2) and is covered in server.test.ts.
   // =========================================================================
 
   describe("REQ-CFG-002 — oncePerDay setting", () => {
@@ -404,9 +404,8 @@ describe("Missing Coverage Tests", () => {
   // =========================================================================
   // REQ-DATA-002: Daily greets persistence
   // NOTE: Daily greets are no longer written by user:joined (BUG-002 fix).
-  // When auto-intro is re-enabled via voice:user_joined, this test should
-  // be restored. For now, test that the daily-greets file is still read
-  // correctly (fallback behavior).
+  // Auto-intro now hangs off `user:joined_voice` (SDK 2); what remains here is
+  // that the daily-greets file is still read correctly (fallback behavior).
   // =========================================================================
 
   describe("REQ-DATA-002 — Daily greets persistence", () => {

@@ -89,9 +89,10 @@ describe("Channel guard – voice channel membership & command guards", () => {
   // REQ-CORE-013  BUG-002: user:joined must NOT trigger auto-intro
   // -------------------------------------------------------------------------
   //
-  // After BUG-002 fix: The user:joined event = server login, NOT voice channel
-  // join. The SDK does not expose a voice:user_joined event.
-  // The handler now only caches userId → username. No playback is triggered.
+  // After BUG-002 fix: user:joined is the server login, NOT a voice channel
+  // join. Voice joins arrive as `user:joined_voice` in SDK 2 and are covered by
+  // the [REQ-CORE-001]/[REQ-CORE-014] tests. This handler only caches
+  // userId → username; no playback is triggered.
   // -------------------------------------------------------------------------
 
   describe("[REQ-CORE-013] BUG-002: user:joined must not trigger playback", () => {
