@@ -35,16 +35,10 @@ function HeroBadge() {
   );
 }
 
-/** CONNECT_SCREEN — welcome hint before login. */
-function HeroWelcome() {
-  return (
-    <Card title="Hero Introducer" icon={ICON}>
-      <p style={{ margin: 0, fontSize: tokens.fontSm, color: tokens.textMuted }}>
-        This server greets you with a personal intro when you join a voice channel. Upload yours with <code>/hero-set-me &lt;datei&gt;</code>.
-      </p>
-    </Card>
-  );
-}
+/*
+ * Deliberately no CONNECT_SCREEN component: the login page belongs to the host.
+ * A plugin must never render anything before authentication.
+ */
 
 /** HOME_SCREEN — intro overview. */
 function IntroCard() {
@@ -96,7 +90,6 @@ function HeroPanel() {
 
 export const components = {
   topbar_right: [HeroBadge],
-  connect_screen: [HeroWelcome],
   home_screen: [IntroCard],
   chat_actions: [ManageIntroButton],
   full_screen: [HeroPanel],
