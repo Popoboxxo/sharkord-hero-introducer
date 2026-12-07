@@ -40,7 +40,7 @@ function HeroWelcome() {
   return (
     <Card title="Hero Introducer" icon={ICON}>
       <p style={{ margin: 0, fontSize: tokens.fontSm, color: tokens.textMuted }}>
-        This server greets you with a personal intro when you join a voice channel. Upload yours with <code>/hero</code>.
+        This server greets you with a personal intro when you join a voice channel. Upload yours with <code>/hero-set-me &lt;datei&gt;</code>.
       </p>
     </Card>
   );
@@ -53,7 +53,7 @@ function IntroCard() {
     <Card title="Hero Introducer" icon={ICON}>
       <div style={{ display: "flex", alignItems: "center", gap: tokens.gap, fontSize: tokens.fontMd }}>
         <StatusDot color={tokens.accent} pulse={s.activeChannels > 0} />
-        <strong>{s.introCount}</strong> intros loaded · {s.knownUsers} known users
+        <strong>{s.introCount}</strong> {s.introCount === 1 ? "intro" : "intros"} loaded · {s.knownUsers} known users
       </div>
       <p style={{ margin: "6px 0 0 0", fontSize: tokens.fontSm, color: tokens.textMuted }}>
         Personal audio intros play when users join voice channels.
@@ -64,7 +64,7 @@ function IntroCard() {
 
 /** CHAT_ACTIONS — manage own intro. */
 function ManageIntroButton() {
-  return <IconButton icon={ICON} title="Manage your intro (/hero, /hero-search-music)" onClick={() => {}} />;
+  return <IconButton icon={ICON} title="Manage your intro (/hero-set-me, /hero-search-music)" onClick={() => {}} />;
 }
 
 /** FULL_SCREEN — admin panel. */
@@ -84,7 +84,7 @@ function HeroPanel() {
       <Card title="Commands">
         <List
           items={[
-            <span><code>/hero</code> — set or replace your personal intro</span>,
+            <span><code>/hero-set-me &lt;datei&gt;</code> — set or replace your personal intro</span>,
             <span><code>/hero-search-music</code> — find intro music</span>,
             <span><code>/hero-diagnose</code> — troubleshoot playback</span>,
           ]}
