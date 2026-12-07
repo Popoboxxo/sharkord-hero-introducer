@@ -91,6 +91,8 @@ function HeroPanel() {
 export const components = {
   topbar_right: [HeroBadge],
   home_screen: [IntroCard],
-  chat_actions: [ManageIntroButton],
+  // chat_actions deliberately not registered (PLUGIN-UI-RULES R7): the composer
+  // action cluster is shrink-0 in the host, so every plugin button there squeezes
+  // the input. Intro management lives in the Hero panel and the home card.
   full_screen: [HeroPanel],
 };
