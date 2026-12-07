@@ -11,6 +11,43 @@ interface AudioFileRow {
   extension: string;
 }
 
+/**
+ * TODO(decision): reading the host's db.sqlite/public/ from next to the plugin
+ * folder is NOT a persistence location and is functionally questionable:
+ *  - the plugin folder is rewritten by an update;
+ *  - the layout "<plugin>/../.." is an assumption about the host install tree;
+ *  - in SDK 2 the supported way is ctx.files.getPath(fileId) plus
+ *    ctx.messages.list({ channelId }) instead of touching the host DB.
+ * This is kept as-is (path untouched) until that decision is made, but it
+ * fails with a clear message instead of a cryptic SQLite error when the
+ * paths do not exist.
+ */
+async function resolveHostPaths(installPath: string): Promise<{ dbPath: string; publicDir: string }> {
+  const dbPath = path.join(installPath, "..", "..", "db.sqlite");
+  const publicDir = path.join(installPath, "..", "..", "public");
+
+  const check = async (p: string): Promise<string | undefined> =>
+    fs.access(p).then(() => undefined).catch(() => p);
+
+  const missingDb = await check(dbPath);
+  if (missingDb) {
+    throw new Error(
+      `Sharkord database not found at "${dbPath}". ` +
+        `The plugin cannot read chat attachments without it.`,
+    );
+  }
+  const missingPublic = await check(publicDir);
+  if (missingPublic) {
+    throw new Error(
+      `Sharkord public folder not found at "${publicDir}". ` +
+        `Attachment files cannot be resolved without it.`,
+    );
+  }
+
+  return { dbPath, publicDir };
+}
+
+
 export function registerHeroSearchMusicCommand(state: PluginState): void {
   const { ctx, musicDir, debugLog } = state;
 
@@ -18,11 +55,21 @@ export function registerHeroSearchMusicCommand(state: PluginState): void {
     name: "hero-search-music",
     description: "Search chat attachments for audio files and add them to the music library.",
     args: [],
-    async execute(invokerCtx: TInvokerContext) {
-      debugLog(`/hero-search-music called by userId=${(invokerCtx as Record<string, unknown>).userId}`);
+    async executes(invokerCtx: TInvokerContext) {
+      debugLog(`/hero-search-music called by userId=${invokerCtx.userId}`);
 
-      const dbPath = path.join(ctx.path, "..", "..", "db.sqlite");
-      const publicDir = path.join(ctx.path, "..", "..", "public");
+      let dbPath: string;
+      let publicDir: string;
+      try {
+        // The plugin's install folder: read-only source for the host tree next
+        // to it (see the TODO on resolveHostPaths).
+        const { path: installPath } = ctx;
+        ({ dbPath, publicDir } = await resolveHostPaths(installPath));
+      } catch (err) {
+        const errorMsg = String(err instanceof Error ? err.message : err);
+        ctx.error(`/hero-search-music: ${errorMsg}`);
+        return errorMsg;
+      }
 
       debugLog(`hero-search-music: dbPath=${dbPath}, publicDir=${publicDir}, musicDir=${musicDir}`);
 

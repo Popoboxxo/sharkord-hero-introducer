@@ -9,8 +9,8 @@ export function registerHeroDiagnoseCommand(state: PluginState): void {
     name: "hero-diagnose",
     description: "Run a full audio pipeline diagnostic to find where audio breaks.",
     args: [],
-    async execute(invokerCtx: TInvokerContext) {
-      const invokerUserId = (invokerCtx as Record<string, unknown>).userId as number | undefined;
+    async executes(invokerCtx: TInvokerContext) {
+      const invokerUserId = invokerCtx.userId;
       debugLog(`/hero-diagnose called by userId=${invokerUserId}`);
       return runDiagnose(state, invokerCtx);
     },

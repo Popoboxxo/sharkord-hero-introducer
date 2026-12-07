@@ -7,16 +7,16 @@ import type { MusicMap, DailyGreets } from "../types";
 export function registerHeroUserCommands(state: PluginState): void {
   const { ctx, musicMapFile, userNameCache, debugLog } = state;
 
-  ctx.commands.register<{ audioFileName: string }>({
+  ctx.commands.register({
     name: "hero-set-me",
     description: "Map your own user to an intro audio file. Usage: /hero-set-me <audioFileName>",
     args: [
       { name: "audioFileName", type: "string", description: "Audio file name (with or without extension, e.g. 'my-intro' or 'my-intro.mp3').", required: true, sensitive: false },
     ],
-    async execute(invokerCtx: TInvokerContext, args: { audioFileName: string }) {
-      const invokerUserId = (invokerCtx as Record<string, unknown>).userId as number | undefined;
-      debugLog(`/hero-set-me called — userId=${invokerUserId}, audioFileName="${args.audioFileName}"`);
-      const { audioFileName } = args;
+    async executes(invokerCtx: TInvokerContext, rawArgs: unknown) {
+      const { audioFileName } = rawArgs as { audioFileName: string };
+      const invokerUserId = invokerCtx.userId;
+      debugLog(`/hero-set-me called — userId=${invokerUserId}, audioFileName="${audioFileName}"`);
       if (!audioFileName) {
         return "Please provide an audio file name. Usage: /hero-set-me <audioFileName>";
       }
@@ -25,7 +25,7 @@ export function registerHeroUserCommands(state: PluginState): void {
         return resolved.message;
       }
 
-      const invokerName = invokerUserId !== undefined ? userNameCache.get(invokerUserId) : undefined;
+      const invokerName = userNameCache.get(invokerUserId);
       if (!invokerName) {
         return "Could not determine your username. Please rejoin the server first so your name is cached, then try again.";
       }
@@ -41,13 +41,9 @@ export function registerHeroUserCommands(state: PluginState): void {
     name: "hero-reset-me",
     description: "Reset your daily greeting counter so your intro plays again today.",
     args: [],
-    async execute(invokerCtx: TInvokerContext) {
-      const invokerUserId = (invokerCtx as Record<string, unknown>).userId as number | undefined;
+    async executes(invokerCtx: TInvokerContext) {
+      const invokerUserId = invokerCtx.userId;
       debugLog(`/hero-reset-me called — userId=${invokerUserId}`);
-
-      if (invokerUserId === undefined) {
-        return "Could not determine your user ID.";
-      }
 
       const dailyGreets = await readJsonFile<DailyGreets>(state.dailyGreetsFile, {});
       const lastGreet = dailyGreets[String(invokerUserId)];
