@@ -5,7 +5,7 @@ import { runDiagnoseRouter } from "./diagnose-router";
 
 export async function runDiagnose(state: PluginState, invokerCtx: TInvokerContext): Promise<string> {
   const { ctx, activeChannels, debugLog, musicDir, ffmpegCmd } = state;
-  const channelId = (invokerCtx as Record<string, unknown>).currentVoiceChannelId as number | undefined;
+  const channelId = invokerCtx.currentVoiceChannelId;
 
   if (!channelId) {
     return "You must be in a voice channel to use this command.";
@@ -14,7 +14,7 @@ export async function runDiagnose(state: PluginState, invokerCtx: TInvokerContex
     return "Voice channel is not active.";
   }
 
-  const invokerUserId = (invokerCtx as Record<string, unknown>).userId as number | undefined;
+  const invokerUserId = invokerCtx.userId;
   const lines: string[] = ["=== HERO-INTRODUCER DIAGNOSTIC REPORT ===", ""];
 
   const pass = (stage: string, detail: string) => lines.push(`[PASS] ${stage}: ${detail}`);
