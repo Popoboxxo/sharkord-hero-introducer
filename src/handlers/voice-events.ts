@@ -7,7 +7,7 @@ import path from "path";
 import fs from "fs/promises";
 
 export function registerVoiceEvents(state: PluginState): void {
-  const { ctx, activeChannels, activeSessions, playbackQueues, queueProcessing, introInFlight, userNameCache, musicMapFile, musicDir, dailyGreetsFile, userCacheFile, debugLog, settings } = state;
+  const { ctx, activeChannels, activeSessions, playbackQueues, queueProcessing, introInFlight, userNameCache, musicMapFile, musicDir, dailyGreetsFile, debugLog, settings } = state;
 
   ctx.events.on("voice:runtime_initialized", ({ channelId }: { channelId: number }) => {
     activeChannels.add(channelId);
@@ -28,15 +28,13 @@ export function registerVoiceEvents(state: PluginState): void {
     debugLog(`Voice channel ${channelId} closed (remaining: ${activeChannels.size})`);
   });
 
-  ctx.events.on("voice:user_joined", async (payload: Record<string, unknown>) => {
-    const channelId = payload.channelId as number;
-    const userId = payload.userId as number;
-    const payloadUsername = payload.username as string | undefined;
-
+  ctx.events.on("user:joined_voice", async (payload) => {
+    const { channelId, userId } = payload;
+    // The v2 payload has no username; the name comes from the user:joined cache.
     const cachedUsername = userNameCache.get(userId);
-    const username = payloadUsername ?? cachedUsername;
+    const username = cachedUsername;
 
-    debugLog(`>>> voice:user_joined event — channelId=${channelId}, userId=${userId}, username="${username ?? "unknown"}"`);
+    debugLog(`>>> user:joined_voice event — channelId=${channelId}, userId=${userId}, username="${username ?? "unknown"}"`);
 
     if (!activeChannels.has(channelId)) {
       debugLog(`Auto-intro skipped for userId=${userId} — voice channel ${channelId} is not active`);
@@ -55,12 +53,6 @@ export function registerVoiceEvents(state: PluginState): void {
     introInFlight.add(introKey);
 
     try {
-      if (payloadUsername) {
-        userNameCache.set(userId, payloadUsername);
-        await writeJsonFile(userCacheFile, Object.fromEntries(userNameCache));
-        debugLog(`User cache updated via voice:user_joined: userId=${userId} → "${payloadUsername}"`);
-      }
-
       if (!username) {
         debugLog(`Auto-intro skipped for userId=${userId} — no username in payload or cache`);
         return;
@@ -107,15 +99,14 @@ export function registerVoiceEvents(state: PluginState): void {
 
       enqueuePlayback(state, { channelId, userId, label: username, mp3Path });
     } catch (err) {
-      ctx.error(`voice:user_joined handler failed for userId=${userId}: ${String(err)}`);
+      ctx.error(`user:joined_voice handler failed for userId=${userId}: ${String(err)}`);
     } finally {
       introInFlight.delete(introKey);
     }
   });
 
-  ctx.events.on("voice:user_left", (payload: Record<string, unknown>) => {
-    const channelId = payload.channelId as number;
-    const userId = payload.userId as number;
+  ctx.events.on("user:left_voice", (payload) => {
+    const { channelId, userId } = payload;
     const sessionKey = `${channelId}-${userId}`;
 
     const queue = playbackQueues.get(channelId);
@@ -133,7 +124,7 @@ export function registerVoiceEvents(state: PluginState): void {
       active.ffmpeg.kill();
       active.cleanup();
       activeSessions.delete(sessionKey);
-      debugLog(`Stopped active intro on voice:user_left — channelId=${channelId}, userId=${userId}`);
+      debugLog(`Stopped active intro on user:left_voice — channelId=${channelId}, userId=${userId}`);
     }
   });
 }
