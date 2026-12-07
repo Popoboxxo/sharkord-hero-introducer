@@ -1,12 +1,13 @@
 /**
  * Native Sharkord v0.0.22 client entry — sharkord-hero-introducer.
  *
- * Exports `components` for all slots, bound to the hero:state server action.
+ * Exports `components` for all slots, bound to the hero:* server actions.
  * Uses the shared Sharkord Plugin UI-Kit (teal brand) for a uniform look & feel.
  */
 
 import { useEffect, useState } from "react";
-import { Badge, Card, IconButton, Panel, List, StatusDot, tokens } from "../ui/kit";
+import type { CSSProperties } from "react";
+import { Badge, Card, IconButton, Panel, List, StatusDot, Button, tokens } from "../ui/kit";
 import { callAction } from "../ui/kit/store";
 
 const ICON = "🧑‍🎤";
@@ -61,11 +62,161 @@ function ManageIntroButton() {
   return <IconButton icon={ICON} title="Manage your intro (/hero-set-me, /hero-search-music)" onClick={() => {}} />;
 }
 
-/** pages:hero "Intros" — admin panel, opened from its own sidebar button. */
+// ---------------------------------------------------------------------------
+// Self-service: set / remove your own intro from the "Intros" page
+// ---------------------------------------------------------------------------
+
+type FilesResult = { files: string[] };
+type MeResult = { fileName: string | null };
+type SetMeResult = { ok: true; fileName: string } | { ok: false; error: string };
+type RemoveMeResult = { ok: true } | { ok: false; error: string };
+
+const STORE_MISSING =
+  "Plugin-Schnittstelle nicht verfügbar. Bitte die Seite im Sharkord-Client öffnen und neu laden.";
+
+const selectStyle: CSSProperties = {
+  flex: "1 1 200px",
+  minWidth: "160px",
+  padding: "6px 8px",
+  borderRadius: tokens.radiusButton,
+  border: `1px solid ${tokens.border}`,
+  backgroundColor: tokens.surfaceRaised,
+  color: tokens.text,
+  fontSize: tokens.fontMd,
+};
+
+function MyIntroCard() {
+  const [files, setFiles] = useState<string[]>([]);
+  const [current, setCurrent] = useState<string | null>(null);
+  const [selected, setSelected] = useState("");
+  const [loading, setLoading] = useState(true);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
+
+  useEffect(() => {
+    let cancelled = false;
+    void (async () => {
+      const [filesRes, meRes] = await Promise.all([
+        callAction<FilesResult>("hero:files"),
+        callAction<MeResult>("hero:me"),
+      ]);
+      if (cancelled) return;
+      if (!filesRes || !meRes) {
+        setError(STORE_MISSING);
+        setLoading(false);
+        return;
+      }
+      setFiles(filesRes.files);
+      setCurrent(meRes.fileName);
+      setSelected(meRes.fileName ?? filesRes.files[0] ?? "");
+      setLoading(false);
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  const save = async () => {
+    if (!selected) {
+      setError("Bitte zuerst einen Sound auswählen.");
+      return;
+    }
+    setBusy(true);
+    setError(null);
+    setNotice(null);
+    const res = await callAction<SetMeResult>("hero:set-me", { fileName: selected });
+    setBusy(false);
+    if (!res) {
+      setError(STORE_MISSING);
+      return;
+    }
+    if (!res.ok) {
+      setError(res.error);
+      return;
+    }
+    setCurrent(res.fileName);
+    setNotice(`Gespeichert: ${res.fileName}`);
+  };
+
+  const remove = async () => {
+    setBusy(true);
+    setError(null);
+    setNotice(null);
+    const res = await callAction<RemoveMeResult>("hero:remove-me");
+    setBusy(false);
+    if (!res) {
+      setError(STORE_MISSING);
+      return;
+    }
+    if (!res.ok) {
+      setError(res.error);
+      return;
+    }
+    setCurrent(null);
+    setNotice("Intro entfernt.");
+  };
+
+  return (
+    <Card title="Mein Intro" icon={ICON}>
+      {loading ? (
+        <div style={{ fontSize: tokens.fontMd, color: tokens.textMuted }}>Lade verfügbare Sounds…</div>
+      ) : (
+        <>
+          <div style={{ fontSize: tokens.fontMd, marginBottom: "10px" }}>
+            Aktueller Sound:{" "}
+            <strong style={{ color: current ? tokens.accent : tokens.textMuted }}>
+              {current ?? "Kein Intro gesetzt"}
+            </strong>
+          </div>
+
+          {files.length === 0 ? (
+            <div style={{ fontSize: tokens.fontSm, color: tokens.textMuted }}>
+              Keine Sounds im Musik-Verzeichnis gefunden. Lade zuerst eine Audiodatei über{" "}
+              <code>/hero-search-music</code> hoch.
+            </div>
+          ) : (
+            <div style={{ display: "flex", alignItems: "center", gap: tokens.gap, flexWrap: "wrap" }}>
+              <select
+                aria-label="Intro-Sound"
+                value={selected}
+                disabled={busy}
+                onChange={(e) => setSelected(e.currentTarget.value)}
+                style={selectStyle}
+              >
+                {files.map((f) => (
+                  <option key={f} value={f}>
+                    {f}
+                  </option>
+                ))}
+              </select>
+              <Button onClick={() => void save()} disabled={busy || !selected}>
+                {busy ? "Speichern…" : "Speichern"}
+              </Button>
+              <Button variant="danger" onClick={() => void remove()} disabled={busy || current === null}>
+                Entfernen
+              </Button>
+            </div>
+          )}
+        </>
+      )}
+
+      {error != null && (
+        <div style={{ marginTop: "8px", fontSize: tokens.fontSm, color: tokens.danger }}>Fehler: {error}</div>
+      )}
+      {notice != null && (
+        <div style={{ marginTop: "8px", fontSize: tokens.fontSm, color: tokens.success }}>{notice}</div>
+      )}
+    </Card>
+  );
+}
+
+/** pages:hero "Intros" — your own intro first, then the shared status. */
 function HeroPanel() {
   const s = useHero(4000);
   return (
     <Panel title="Hero Introducer" icon={ICON}>
+      <MyIntroCard />
       <Card title="Status">
         <List
           items={[
