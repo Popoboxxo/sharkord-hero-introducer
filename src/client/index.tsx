@@ -68,6 +68,9 @@ function ManageIntroButton() {
 
 type FilesResult = { files: string[] };
 type MeResult = { fileName: string | null };
+type UploadResult =
+  | { ok: true; fileName: string; bytes: number; assignedTo: string | null; files: string[] }
+  | { ok: false; error: string };
 type SetMeResult = { ok: true; fileName: string } | { ok: false; error: string };
 type RemoveMeResult = { ok: true } | { ok: false; error: string };
 
@@ -93,6 +96,59 @@ function MyIntroCard() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  const [uploadNotice, setUploadNotice] = useState<string | null>(null);
+  const [uploadFailed, setUploadFailed] = useState(false);
+
+  /**
+   * Upload from the file picker.
+   *
+   * Until now the UI had no upload at all - the only way in was a chat
+   * attachment, so even an admin saw no way to add a song. The file goes to the
+   * server as base64 (the plugin action channel has no multipart), which caps
+   * the practical size - the server rejects anything over 8 MB (F-HERO-11).
+   */
+  const upload = async (file: File) => {
+    setUploadFailed(false);
+    setUploadNotice(null);
+    if (file.size > 8 * 1024 * 1024) {
+      setUploadFailed(true);
+      setUploadNotice(`Datei ist ${(file.size / 1024 / 1024).toFixed(1)} MB — erlaubt sind 8 MB.`);
+      return;
+    }
+    setBusy(true);
+    const dataBase64 = await new Promise<string>((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onload = () => resolve(String(reader.result).replace(/^data:[^,]*,/, ""));
+      reader.onerror = () => reject(reader.error);
+      reader.readAsDataURL(file);
+    }).catch(() => "");
+    if (!dataBase64) {
+      setBusy(false);
+      setUploadFailed(true);
+      setUploadNotice("Datei konnte nicht gelesen werden.");
+      return;
+    }
+    const res = await callAction<UploadResult>("hero:upload", { fileName: file.name, dataBase64 });
+    setBusy(false);
+    if (!res) {
+      setUploadFailed(true);
+      setUploadNotice(STORE_MISSING);
+      return;
+    }
+    if (!res.ok) {
+      setUploadFailed(true);
+      setUploadNotice(res.error);
+      return;
+    }
+    setFiles(res.files);
+    setSelected(res.fileName);
+    setCurrent(res.fileName);
+    setUploadFailed(false);
+    setUploadNotice(
+      `„${res.fileName}" hochgeladen (${Math.round(res.bytes / 1024)} KB)` +
+        (res.assignedTo ? ` und ${res.assignedTo} zugewiesen.` : "."),
+    );
+  };
 
   useEffect(() => {
     let cancelled = false;
@@ -168,6 +224,27 @@ function MyIntroCard() {
             <strong style={{ color: current ? tokens.accent : tokens.textMuted }}>
               {current ?? "Kein Intro gesetzt"}
             </strong>
+          </div>
+
+          <div style={{ display: "flex", alignItems: "center", gap: tokens.gap, flexWrap: "wrap", marginBottom: "10px" }}>
+            <input
+              type="file"
+              accept=".mp3,.mpeg,audio/mpeg"
+              aria-label="Intro-Datei hochladen"
+              disabled={busy}
+              onChange={(e) => {
+                const f = e.currentTarget.files?.[0];
+                if (f) void upload(f);
+                e.currentTarget.value = "";
+              }}
+              style={{ fontSize: tokens.fontSm, color: tokens.textMuted }}
+            />
+            <span style={{ fontSize: tokens.fontSm, color: tokens.textMuted }}>max. 8 MB, .mp3</span>
+            {uploadNotice && (
+              <span style={{ fontSize: tokens.fontSm, color: uploadFailed ? tokens.danger : tokens.accent }}>
+                {uploadNotice}
+              </span>
+            )}
           </div>
 
           {files.length === 0 ? (

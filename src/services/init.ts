@@ -129,6 +129,13 @@ export async function initializePluginState(ctx: PluginContext): Promise<PluginS
       defaultValue: 2500,
     },
     {
+      key: "fastStart",
+      name: "Fast intro start (low-latency)",
+      description: "On: no probe buffer and the low-delay opus profile, so the intro starts sooner. Off: previous behaviour (full probe, audio profile) - keep it if a client struggles with low-delay.",
+      type: "boolean",
+      defaultValue: true,
+    },
+    {
       key: "debug",
       name: "Debug mode",
       description: "When enabled, detailed debug information is logged.",

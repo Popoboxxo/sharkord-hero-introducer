@@ -69,6 +69,7 @@ export async function playAudio(
   const rtpTargetHost = listenInfo.ip;
   const volumePercent = settings.get("volume");
   const volumeDecimal = Math.max(0, Math.min(100, volumePercent)) / 100;
+  const fastStart = settings.get("fastStart") !== false;
   debugLog(`Spawning ffmpeg → rtp://${rtpTargetHost}:${rtpPort} (SSRC=${ssrc}, volume=${volumePercent}%/${volumeDecimal})`);
 
   const ffmpegArgs = [
@@ -76,6 +77,12 @@ export async function playAudio(
     "-hide_banner",
     "-nostats",
     "-loglevel", settings.get("debug") ? "verbose" : "warning",
+    // Zwei wählbare Startmodi (Einstellung "fastStart"):
+    //  - an  (Standard): kein Probe-Puffer, Low-Delay-Encoder-Profil → Intro
+    //    beginnt früher (spürbar bei kurzen MP3s).
+    //  - aus: exakt das alte Verhalten, falls ein Player mit dem Low-Delay-
+    //    Profil Probleme macht.
+    ...(fastStart ? ["-fflags", "nobuffer", "-flags", "low_delay", "-probesize", "32", "-analyzeduration", "0"] : []),
     "-re",
     "-i", mp3Path,
     "-vn",
@@ -84,7 +91,7 @@ export async function playAudio(
     "-ar", "48000",
     "-ac", "2",
     "-b:a", "192k",
-    "-application", "audio",
+    "-application", fastStart ? "lowdelay" : "audio",
     "-payload_type", "111",
     "-ssrc", String(ssrc),
     "-f", "rtp",
