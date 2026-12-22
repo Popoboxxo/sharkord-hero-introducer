@@ -331,4 +331,4 @@ export const components = {
 // pages are the host's shape for a plugin's own area (parsePluginPages,
 // packages/shared/src/plugins/components.ts: { id, label, component, icon? }).
 // Same access to the intros as the home card, but as a full view of its own.
-export const pages = [{ id: "hero", label: "Intros", icon: "🎧", component: HeroPanel }];
+export const pages = [{ id: "hero", label: "Hero Introducer", icon: "🎧", component: HeroPanel }];
