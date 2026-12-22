@@ -1,5 +1,6 @@
 import fs from "fs/promises";
-import { ffmpegBuildForHost, isInstallArmed, installFfmpeg, probeFfmpeg, resolveFfmpegBin } from "./ffmpeg-install";
+import { ffmpegBuildForHost, isInstallArmed, installFfmpeg, probeFfmpeg, resolveFfmpegBin } from "./dependency-install";
+import { clampNumber } from "../utils/numbers";
 import path from "path";
 import type { PluginContext, TUpgradeInfo, UpgradePluginContext } from "@sharkord/plugin-sdk";
 import type { PluginState, HeroSettings } from "../types";
@@ -114,46 +115,46 @@ export async function initializePluginState(ctx: PluginContext): Promise<PluginS
 
   let ffmpegCmd = "ffmpeg";
 
-  const settings = (await ctx.settings.register([
+  let settings = (await ctx.settings.register([
     {
       key: "oncePerDay",
-      name: "Greet only once per day",
-      description: "When enabled each user is greeted at most once per calendar day.",
+name: "Nur einmal pro Tag begruessen",
+description: "Wenn aktiv, wird jede Person hoechstens einmal pro Kalendertag begruesst.",
       type: "boolean",
       defaultValue: true,
     },
     {
       key: "leadInMs",
-      name: "Lead-in before playback (ms)",
-      description: "Delay between creating the intro stream and starting ffmpeg, so listeners can attach a consumer first.",
+name: "Vorlauf vor Wiedergabe (ms)",
+description: "Wartezeit zwischen Intro-Stream und ffmpeg-Start, damit Zuhoerer zuerst einen Consumer verbinden koennen (0-60000).",
       type: "number",
       defaultValue: 2500,
     },
     {
       key: "fastStart",
-      name: "Fast intro start (low-latency)",
-      description: "On: no probe buffer and the low-delay opus profile, so the intro starts sooner. Off: previous behaviour (full probe, audio profile) - keep it if a client struggles with low-delay.",
+name: "Schneller Intro-Start (geringe Latenz)",
+description: "An: kein Probe-Puffer und niedriges Opus-Profil fuer frueheren Start. Aus: vorheriges Verhalten (volles Probe, Audio-Profil).",
       type: "boolean",
       defaultValue: true,
     },
     {
       key: "debug",
-      name: "Debug mode",
-      description: "When enabled, detailed debug information is logged.",
+name: "Debug-Modus",
+description: "Wenn aktiv, werden ausfuehrliche Debug-Informationen geloggt.",
       type: "boolean",
       defaultValue: false,
     },
     {
       key: "volume",
-      name: "Playback volume",
-      description: "Volume for intro music playback (0–100%). Applied server-side via ffmpeg.",
+name: "Wiedergabelautstaerke",
+description: "Lautstaerke fuer die Intro-Musik (0-100 %), serverseitig per ffmpeg angewendet.",
       type: "number",
       defaultValue: 25,
     },
     {
       key: "ffmpegPath",
-      name: "ffmpeg binary",
-      description: "Optional fixed ffmpeg path. Empty = automatic: plugin bin/ffmpeg, then PATH.",
+name: "ffmpeg-Binary (Override)",
+description: "Optionaler fester ffmpeg-Pfad. Leer = automatisch: vom Plugin installiertes bin/ffmpeg, dann PATH.",
       type: "string",
       defaultValue: "",
     },
@@ -167,27 +168,43 @@ export async function initializePluginState(ctx: PluginContext): Promise<PluginS
     },
     {
       key: "ffmpegDownloadUrl",
-      name: "ffmpeg Download-URL (empfohlen)",
-      description: "Pinned ffmpeg/ffprobe download URL, pre-filled for the server platform.",
+name: "ffmpeg Download-URL (empfohlen)",
+description: "Gepinnte ffmpeg/ffprobe-Download-URL, vorbelegt fuer die Server-Plattform.",
       type: "string",
       defaultValue: ffmpegBuildForHost()?.url ?? "",
     },
     {
       key: "ffmpegDownloadSha256",
-      name: "ffmpeg SHA-256",
-      description: "Expected SHA-256 of the download; nothing is written on mismatch.",
+name: "ffmpeg SHA-256",
+description: "Erwartete SHA-256 der Datei; bei Abweichung wird nichts geschrieben.",
       type: "string",
       defaultValue: ffmpegBuildForHost()?.sha256 ?? "",
     },
     {
       key: "ffmpegTimeoutMin",
-      name: "Download-Timeout (Minuten)",
-      description: "Maximales Warten pro Download in /hero-install-deps; Werte ausserhalb 1-60 fallen auf 10 zurueck.",
+name: "Download-Timeout (Minuten)",
+description: "Maximale Wartezeit pro Download in /hero-install-deps; Werte ausserhalb 1-60 fallen auf 10 zurueck.",
       type: "number",
       defaultValue: 10,
     },
   ] as const));
 
+  // Clamp numeric playback settings so bad values cannot reach ffmpeg.
+  const rawSettings = settings;
+  settings = {
+    ...rawSettings,
+    get: ((key: string) => {
+      const value = rawSettings.get(key as never);
+      if (value === undefined || value === null) return value;
+      if (key === "volume") return clampNumber(value, 0, 100, 25);
+      if (key === "leadInMs") return clampNumber(value, 0, 60000, 2500);
+      return value;
+    }) as typeof rawSettings.get,
+    set: ((key: string, value: unknown) => {
+      if (key === "volume") return rawSettings.set(key as never, clampNumber(value, 0, 100, 25) as never);
+      return rawSettings.set(key as never, value as never);
+    }) as typeof rawSettings.set,
+  } as typeof rawSettings;
   ffmpegCmd = resolveFfmpegBin(settings.get("ffmpegPath"), ctx.dataPath);
 
   // The settings object is structurally compatible with HeroSettings (the
@@ -246,13 +263,13 @@ export async function initializePluginState(ctx: PluginContext): Promise<PluginS
           } catch {
             // the admin can clear the gate by hand
           }
-          ctx.log(`Hero Introducer: ffmpeg installed at ${result.path}`);
+          ctx.log(`[sharkord-hero-introducer] ffmpeg installed at ${result.path}`);
         } else {
-          ctx.error(`Hero Introducer: ffmpeg install failed: ${result.message}`);
+          ctx.error(`[sharkord-hero-introducer] ffmpeg install failed: ${result.message}`);
         }
       });
     } else {
-      ctx.log(`Hero Introducer: ffmpeg fehlt; dependencyInstall auf "install" setzen und /hero-install-deps ausfuehren (oder ffmpeg nach ${path.join(ctx.dataPath, "bin")} legen).`);
+      ctx.log(`[sharkord-hero-introducer] ffmpeg fehlt; dependencyInstall auf "install" setzen und /hero-install-deps ausfuehren (oder ffmpeg nach ${path.join(ctx.dataPath, "bin")} legen).`);
     }
   }
 

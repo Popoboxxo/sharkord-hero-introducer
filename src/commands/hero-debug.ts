@@ -10,6 +10,7 @@ export function registerHeroDebugCommand(state: PluginState): void {
   // No contract generic: without one, args are `unknown` and must be narrowed.
   ctx.commands.register({
     name: "hero-dump-context",
+    ephemeral: true,
     requires: MANAGE_PLUGINS,
     description: "(Debug) Dump the invoker context and args to the log.",
     args: [

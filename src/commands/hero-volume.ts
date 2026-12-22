@@ -6,6 +6,7 @@ export function registerHeroVolumeCommand(state: PluginState): void {
 
   ctx.commands.register({
     name: "hero-volume",
+    ephemeral: false,
     description: "Show or set the intro playback volume (0-100). Usage: /hero-volume [level]",
     args: [
       { name: "level", type: "number", description: "Volume percentage from 0 to 100. Omit to show the current value.", required: false, sensitive: false },

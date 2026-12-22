@@ -56,6 +56,7 @@ export function registerHeroSearchMusicCommand(state: PluginState): void {
 
   ctx.commands.register({
     name: "hero-search-music",
+    ephemeral: true,
     requires: MANAGE_PLUGINS,
     description: "Search chat attachments for audio files and add them to the music library.",
     args: [],

@@ -23,6 +23,7 @@ export function registerHeroPlaybackCommands(state: PluginState): void {
 
   ctx.commands.register({
     name: "hero-stop",
+    ephemeral: false,
     description: "Stop the currently playing intro music.",
     args: [],
     async executes(invokerCtx: TInvokerContext) {
@@ -41,6 +42,7 @@ export function registerHeroPlaybackCommands(state: PluginState): void {
 
   ctx.commands.register({
     name: "hero-play-me",
+    ephemeral: false,
     description: "Play your own intro music in the voice channel you are currently in.",
     args: [],
     async executes(invokerCtx: TInvokerContext) {
@@ -78,6 +80,7 @@ export function registerHeroPlaybackCommands(state: PluginState): void {
 
   ctx.commands.register({
     name: "hero-play",
+    ephemeral: false,
     description: "Play the intro music of another user. Usage: /hero-play <displayName>",
     args: [
       { name: "displayName", type: "string", description: "The display name of the user whose intro to play.", required: true, sensitive: false },
@@ -124,6 +127,7 @@ export function registerHeroPlaybackCommands(state: PluginState): void {
 
   ctx.commands.register({
     name: "hero-play-song",
+    ephemeral: false,
     description: "Play a song from the music directory. Extension is optional.",
     args: [
       { name: "songName", type: "string", description: "Song name (with or without file extension, e.g. 'eisenbart' or 'eisenbart.mp3').", required: true, sensitive: false },
