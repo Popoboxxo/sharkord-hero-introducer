@@ -6,12 +6,15 @@ import type { MusicMap } from "../types";
 import { isSupportedAudioFile } from "../utils/helpers";
 import fs from "fs/promises";
 
+const MANAGE_PLUGINS = "MANAGE_PLUGINS" as import("@sharkord/plugin-sdk").Permission;
+
 export function registerHeroManagementCommands(state: PluginState): void {
   const { ctx, musicMapFile, musicDir, debugLog } = state;
 
   // No contract generic: without one, args are `unknown` and must be narrowed.
   ctx.commands.register({
     name: "hero-set",
+    requires: MANAGE_PLUGINS,
     description: "Map an audio file to a user. Usage: /hero-set <displayName> <audioFileName>",
     args: [
       { name: "displayName", type: "string", description: "The display name of the user to configure the intro for.", required: true, sensitive: false },
@@ -36,6 +39,7 @@ export function registerHeroManagementCommands(state: PluginState): void {
 
   ctx.commands.register({
     name: "hero-remove",
+    requires: MANAGE_PLUGINS,
     description: "Remove the intro music mapping for a user.",
     args: [
       { name: "displayName", type: "string", description: "The display name of the user whose intro mapping should be removed.", required: true, sensitive: false },
@@ -55,6 +59,7 @@ export function registerHeroManagementCommands(state: PluginState): void {
 
   ctx.commands.register({
     name: "hero-list",
+    requires: MANAGE_PLUGINS,
     description: "List all configured DisplayName → audio file mappings.",
     args: [],
     async executes(invokerCtx: TInvokerContext) {
@@ -71,6 +76,7 @@ export function registerHeroManagementCommands(state: PluginState): void {
 
   ctx.commands.register({
     name: "hero-files",
+    requires: MANAGE_PLUGINS,
     description: "List all available audio files (.mp3, .mpeg) in the music directory.",
     args: [],
     async executes(invokerCtx: TInvokerContext) {
