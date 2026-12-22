@@ -6,7 +6,7 @@
 import type { TInvokerContext } from "@sharkord/plugin-sdk";
 import type { PluginState } from "../types";
 import { ADMIN_ONLY_MESSAGE, ADMIN_PERMISSION, isPluginAdmin } from "../utils/permissions";
-import { installFfmpeg, installFfprobe, isInstallArmed } from "../services/ffmpeg-install";
+import { installFfmpeg, installFfprobe, isInstallArmed } from "../services/dependency-install";
 
 export const HERO_INSTALL_GATE_HELP =
   'Nicht entsperrt: In den Plugin-Einstellungen das Feld "Dependencies installieren (Freigabe)" ' +
@@ -32,18 +32,20 @@ export function registerHeroInstallDepsCommand(state: PluginState): void {
       if (!isInstallArmed(settings.get("dependencyInstall"))) return HERO_INSTALL_GATE_HELP;
 
       const timeoutMs = timeoutMsFrom(settings.get("ffmpegTimeoutMin"));
+      const fetchImpl = (ctx as unknown as { fetchImpl?: typeof fetch }).fetchImpl;
       const ff = await installFfmpeg({
         dataPath: ctx.dataPath,
         url: settings.get("ffmpegDownloadUrl"),
         sha256: settings.get("ffmpegDownloadSha256"),
         timeoutMs,
+        fetchImpl,
       });
       const lines: string[] = [];
       if (ff.ok) lines.push(`ffmpeg: ${ff.action === "already" ? "already installed" : "installed"} -> ${ff.path} (${ff.version})`);
       else lines.push(`ffmpeg: FAILED - ${ff.message}`);
 
       if (ff.ok) {
-        const fp = await installFfprobe({ dataPath: ctx.dataPath, timeoutMs }).catch((err) => ({
+        const fp = await installFfprobe({ dataPath: ctx.dataPath, timeoutMs, fetchImpl }).catch((err) => ({
           ok: false as const,
           message: String(err),
         }));
@@ -54,7 +56,7 @@ export function registerHeroInstallDepsCommand(state: PluginState): void {
         } catch {
           // Host refused the write: the admin can clear the gate by hand.
         }
-        ctx.log(`Hero Introducer: dependencies installed: ${lines.join(" | ")}`);
+        ctx.log(`[sharkord-hero-introducer] dependencies installed: ${lines.join(" | ")}`);
         return [
           "Dependencies installiert (geprueft: HTTPS, SHA-256, Testlauf -version):",
           ...lines.map((line) => `• ${line}`),
@@ -62,7 +64,7 @@ export function registerHeroInstallDepsCommand(state: PluginState): void {
           'Das Freigabefeld "dependencyInstall" wurde wieder geleert.',
         ].join("\n");
       }
-      ctx.error(`Hero Introducer: dependency install failed: ${ff.message}`);
+      ctx.error(`[sharkord-hero-introducer] dependency install failed: ${ff.message}`);
       return [
         "Installation fehlgeschlagen:",
         ...lines.map((line) => `• ${line}`),

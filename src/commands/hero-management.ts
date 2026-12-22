@@ -15,6 +15,7 @@ export function registerHeroManagementCommands(state: PluginState): void {
   // No contract generic: without one, args are `unknown` and must be narrowed.
   ctx.commands.register({
     name: "hero-set",
+    ephemeral: true,
     requires: MANAGE_PLUGINS,
     description: "Map an audio file to a user. Usage: /hero-set <displayName> <audioFileName>",
     args: [
@@ -41,6 +42,7 @@ export function registerHeroManagementCommands(state: PluginState): void {
 
   ctx.commands.register({
     name: "hero-remove",
+    ephemeral: true,
     requires: MANAGE_PLUGINS,
     description: "Remove the intro music mapping for a user.",
     args: [
@@ -62,6 +64,7 @@ export function registerHeroManagementCommands(state: PluginState): void {
 
   ctx.commands.register({
     name: "hero-list",
+    ephemeral: true,
     requires: MANAGE_PLUGINS,
     description: "List all configured DisplayName → audio file mappings.",
     args: [],
@@ -80,6 +83,7 @@ export function registerHeroManagementCommands(state: PluginState): void {
 
   ctx.commands.register({
     name: "hero-files",
+    ephemeral: true,
     requires: MANAGE_PLUGINS,
     description: "List all available audio files (.mp3, .mpeg) in the music directory.",
     args: [],

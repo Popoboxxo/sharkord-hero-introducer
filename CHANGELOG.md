@@ -1,5 +1,14 @@
 ## [0.4.7] - 2026-12-22
 
+## [0.4.8] - 2026-12-22
+
+### Changed
+
+- **Suite-Standard (siehe STANDARD.md):** Settings-Texte deutsch, explizites `ephemeral` an allen Befehlen,
+  Log-Praefix `[sharkord-hero-introducer]`, `errorMessage`-Util, geklemmte Lautstaerke/Lead-in via `clampNumber`,
+  Installer heisst jetzt `services/dependency-install.ts`, `DEPENDENCIES.md` + `STANDARD.md` aufgenommen.
+- Testabdeckung: `/hero-install-deps` mit injiziertem Fetch (Download, Gate leeren, Checksum-Fehler).
+
 ### Changed
 
 - **Dependency schema matches the plugin suite**: new settings `ffmpegPath`

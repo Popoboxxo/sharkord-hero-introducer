@@ -9,6 +9,7 @@ export function registerHeroUserCommands(state: PluginState): void {
 
   ctx.commands.register({
     name: "hero-set-me",
+    ephemeral: false,
     description: "Map your own user to an intro audio file. Usage: /hero-set-me <audioFileName>",
     args: [
       { name: "audioFileName", type: "string", description: "Audio file name (with or without extension, e.g. 'my-intro' or 'my-intro.mp3').", required: true, sensitive: false },
@@ -39,6 +40,7 @@ export function registerHeroUserCommands(state: PluginState): void {
 
   ctx.commands.register({
     name: "hero-reset-me",
+    ephemeral: false,
     description: "Reset your daily greeting counter so your intro plays again today.",
     args: [],
     async executes(invokerCtx: TInvokerContext) {

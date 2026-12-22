@@ -14,6 +14,7 @@ export function registerHeroRoleIntroCommands(state: PluginState): void {
 
   ctx.commands.register({
     name: "hero-set-role",
+    ephemeral: true,
     requires: MANAGE_PLUGINS,
     description: "Assign a group (role) intro. Usage: /hero-set-role <roleId>[,<roleId>] <audioFileName>",
     args: [
@@ -38,6 +39,7 @@ export function registerHeroRoleIntroCommands(state: PluginState): void {
 
   ctx.commands.register({
     name: "hero-remove-role",
+    ephemeral: true,
     requires: MANAGE_PLUGINS,
     description: "Remove a group (role) intro. Usage: /hero-remove-role <roleId>[,<roleId>]",
     args: [
@@ -57,6 +59,7 @@ export function registerHeroRoleIntroCommands(state: PluginState): void {
 
   ctx.commands.register({
     name: "hero-list-roles",
+    ephemeral: true,
     requires: MANAGE_PLUGINS,
     description: "List all group (role) intro mappings.",
     args: [],

@@ -10,6 +10,7 @@ export function registerHeroDiagnoseCommand(state: PluginState): void {
 
   ctx.commands.register({
     name: "hero-diagnose",
+    ephemeral: true,
     requires: MANAGE_PLUGINS,
     description: "Run a full audio pipeline diagnostic to find where audio breaks.",
     args: [],
