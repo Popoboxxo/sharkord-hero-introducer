@@ -71,6 +71,7 @@ export interface MockPluginContext {
   settings: {
     register: ReturnType<typeof mock>;
   };
+  permissions: { userCan: (userId: number, permission: unknown) => Promise<boolean> };
   events: {
     on: ReturnType<typeof mock>;
   };
@@ -220,6 +221,7 @@ export function createMockPluginContext(
     settings: {
       register: mock(async () => settingsObj),
     },
+    permissions: { userCan: async () => true },
     events: {
       on: mock(() => {}),
     },

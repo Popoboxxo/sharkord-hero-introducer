@@ -1,5 +1,5 @@
 import fs from "fs/promises";
-import { ffmpegBuildForHost, installFfmpeg, probeFfmpeg } from "./ffmpeg-install";
+import { ffmpegBuildForHost, isInstallArmed, installFfmpeg, probeFfmpeg, resolveFfmpegBin } from "./ffmpeg-install";
 import path from "path";
 import type { PluginContext, TUpgradeInfo, UpgradePluginContext } from "@sharkord/plugin-sdk";
 import type { PluginState, HeroSettings } from "../types";
@@ -112,8 +112,7 @@ export async function initializePluginState(ctx: PluginContext): Promise<PluginS
   await fs.mkdir(dataDir, { recursive: true });
   await fs.mkdir(musicDir, { recursive: true });
 
-  const ffmpegBin = path.join(ctx.dataPath, "bin", "ffmpeg");
-  const ffmpegCmd = await fs.access(ffmpegBin).then(() => ffmpegBin).catch(() => "ffmpeg");
+  let ffmpegCmd = "ffmpeg";
 
   const settings = (await ctx.settings.register([
     {
@@ -151,7 +150,45 @@ export async function initializePluginState(ctx: PluginContext): Promise<PluginS
       type: "number",
       defaultValue: 25,
     },
+    {
+      key: "ffmpegPath",
+      name: "ffmpeg binary",
+      description: "Optional fixed ffmpeg path. Empty = automatic: plugin bin/ffmpeg, then PATH.",
+      type: "string",
+      defaultValue: "",
+    },
+    {
+      key: "dependencyInstall",
+      name: "Dependencies installieren (Freigabe)",
+      description:
+        'Sicherheitsfreigabe fuer /hero-install-deps: exakt "install" eintragen und den Befehl als Admin ausfuehren. Das Plugin laedt ffmpeg/ffprobe von der unten hinterlegten URL, prueft HTTPS, SHA-256 und den Testlauf (-version) und legt sie im Plugin-Datenordner unter bin/ ab. Nach Erfolg wird dieses Feld automatisch geleert.',
+      type: "string",
+      defaultValue: "",
+    },
+    {
+      key: "ffmpegDownloadUrl",
+      name: "ffmpeg Download-URL (empfohlen)",
+      description: "Pinned ffmpeg/ffprobe download URL, pre-filled for the server platform.",
+      type: "string",
+      defaultValue: ffmpegBuildForHost()?.url ?? "",
+    },
+    {
+      key: "ffmpegDownloadSha256",
+      name: "ffmpeg SHA-256",
+      description: "Expected SHA-256 of the download; nothing is written on mismatch.",
+      type: "string",
+      defaultValue: ffmpegBuildForHost()?.sha256 ?? "",
+    },
+    {
+      key: "ffmpegTimeoutMin",
+      name: "Download-Timeout (Minuten)",
+      description: "Maximales Warten pro Download in /hero-install-deps; Werte ausserhalb 1-60 fallen auf 10 zurueck.",
+      type: "number",
+      defaultValue: 10,
+    },
   ] as const));
+
+  ffmpegCmd = resolveFfmpegBin(settings.get("ffmpegPath"), ctx.dataPath);
 
   // The settings object is structurally compatible with HeroSettings (the
   // narrow get/set overloads above); TypeScript cannot prove overload
@@ -190,20 +227,33 @@ export async function initializePluginState(ctx: PluginContext): Promise<PluginS
     debugLog,
   };
 
-  // No usable ffmpeg (plugin bin directory, then PATH): fetch the pinned
-  // static build in the background and pick it up once it is in place.
-  if (ffmpegCmd === "ffmpeg" && ffmpegBuildForHost() && !probeFfmpeg("ffmpeg").ok) {
-    void installFfmpeg({
-      dataPath: ctx.dataPath,
-      onLog: (message: string) => ctx.log(`[ffmpeg-install] ${message}`),
-    }).then((result) => {
-      if (result.ok) {
-        state.ffmpegCmd = result.path;
-        ctx.log(`Hero Introducer: ffmpeg installed at ${result.path}`);
-      } else {
-        ctx.error(`Hero Introducer: ffmpeg install failed: ${result.message}`);
-      }
-    });
+  // No usable ffmpeg: download only when the admin armed the gate, otherwise
+  // point to /hero-install-deps (same schema as the other suite plugins).
+  if (!probeFfmpeg(ffmpegCmd).ok) {
+    if (isInstallArmed(settings.get("dependencyInstall"))) {
+      const rawTimeout = Number(settings.get("ffmpegTimeoutMin") ?? 10);
+      const timeoutMs = (Number.isFinite(rawTimeout) && rawTimeout >= 1 && rawTimeout <= 60 ? Math.floor(rawTimeout) : 10) * 60_000;
+      void installFfmpeg({
+        dataPath: ctx.dataPath,
+        url: settings.get("ffmpegDownloadUrl"),
+        sha256: settings.get("ffmpegDownloadSha256"),
+        timeoutMs,
+      }).then((result) => {
+        if (result.ok) {
+          state.ffmpegCmd = result.path;
+          try {
+            settings.set("dependencyInstall", "");
+          } catch {
+            // the admin can clear the gate by hand
+          }
+          ctx.log(`Hero Introducer: ffmpeg installed at ${result.path}`);
+        } else {
+          ctx.error(`Hero Introducer: ffmpeg install failed: ${result.message}`);
+        }
+      });
+    } else {
+      ctx.log(`Hero Introducer: ffmpeg fehlt; dependencyInstall auf "install" setzen und /hero-install-deps ausfuehren (oder ffmpeg nach ${path.join(ctx.dataPath, "bin")} legen).`);
+    }
   }
 
   return state;

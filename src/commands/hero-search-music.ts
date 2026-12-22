@@ -1,4 +1,5 @@
 import type { TInvokerContext } from "@sharkord/plugin-sdk";
+import { ADMIN_ONLY_MESSAGE, isPluginAdmin } from "../utils/permissions";
 import type { PluginState } from "../types";
 import path from "path";
 import fs from "fs/promises";
@@ -59,6 +60,7 @@ export function registerHeroSearchMusicCommand(state: PluginState): void {
     description: "Search chat attachments for audio files and add them to the music library.",
     args: [],
     async executes(invokerCtx: TInvokerContext) {
+      if (!(await isPluginAdmin(ctx, invokerCtx.userId))) return ADMIN_ONLY_MESSAGE;
       debugLog(`/hero-search-music called by userId=${invokerCtx.userId}`);
 
       let dbPath: string;

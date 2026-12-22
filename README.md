@@ -128,6 +128,7 @@ All commands are prefixed with `/hero-` and executed in chat.
 | `/hero-search-music` | -- | Search chat attachments for audio files and add them to the music library. |
 | `/hero-diagnose` | -- | Run a full audio pipeline diagnostic (7 stages, PASS/FAIL report). |
 | `/hero-dump-context` | `[testArg]` | (Debug) Dump the invoker context and args to the log. |
+| `/hero-install-deps` | — | (Admin, MANAGE_PLUGINS) Install ffmpeg and ffprobe into the plugin data directory after check. Only runs after the `dependencyInstall` setting contains exactly `install`; checks HTTPS, SHA-256 and `-version`, then clears the gate. |
 
 ### Example Workflow
 

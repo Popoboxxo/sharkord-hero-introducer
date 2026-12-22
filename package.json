@@ -1,6 +1,6 @@
 {
   "name": "sharkord-hero-introducer",
-  "version": "0.4.6",
+  "version": "0.4.7",
   "module": "src/server.ts",
   "sharkord": {
     "name": "Hero Introducer",
