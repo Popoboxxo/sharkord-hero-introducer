@@ -9,6 +9,7 @@ import { registerHeroSearchMusicCommand } from "./commands/hero-search-music";
 import { registerHeroDiagnoseCommand } from "./commands/hero-diagnose";
 import { registerHeroDebugCommand } from "./commands/hero-debug";
 import { registerHeroVolumeCommand } from "./commands/hero-volume";
+import { registerHeroSelfServiceActions } from "./actions/hero-self-service";
 import { readJsonFile } from "./utils/json-io";
 import type { MusicMap } from "./types";
 
@@ -42,6 +43,9 @@ export async function onLoad(ctx: PluginContext) {
       };
     },
   });
+
+  // Self-service actions for the "Intros" page: pick/set/remove your own sound.
+  registerHeroSelfServiceActions(state);
 
   ctx.ui.enable();
   ctx.log("Hero Introducer ready");

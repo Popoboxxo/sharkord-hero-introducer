@@ -162,6 +162,8 @@ export function createMockPluginContext(
       if (key === "oncePerDay") return true;
       if (key === "debug") return false;
       if (key === "volume") return 25;
+      // Legacy-Modus: die Referenz-Tests prüfen die alten ffmpeg-Args.
+      if (key === "fastStart") return false;
       return undefined;
     }),
     set: mock(() => {}),

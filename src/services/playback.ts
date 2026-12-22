@@ -2,6 +2,17 @@ import type { PluginContext, TInvokerContext } from "@sharkord/plugin-sdk";
 import type { PluginState } from "../types";
 import { resolveVoiceActions } from "../utils/voice-compat";
 
+/**
+ * Clamps the lead-in delay: the intro stream is created before ffmpeg starts, but
+ * the client only attaches a consumer some time after the voice join. Playing
+ * immediately means the 1.8 s intro is over before anyone is listening (measured:
+ * consumer transport connected after the producer was already sending).
+ */
+export function resolveLeadIn(raw: number): number {
+  if (!Number.isFinite(raw)) return 0;
+  return Math.max(0, Math.min(10_000, Math.round(raw)));
+}
+
 export async function playAudio(
   state: PluginState,
   channelId: number,
@@ -55,9 +66,12 @@ export async function playAudio(
   const rtpPort = transport.tuple.localPort;
   debugLog(`Transport created — port=${rtpPort}, SSRC=${ssrc}, producerId=${producer.id}`);
 
-  const rtpTargetHost = listenInfo.ip;
+  // A wildcard listen address is not a valid destination for RTP packets;
+  // send to loopback in that case (same rule as vid-with-friends).
+  const rtpTargetHost = listenInfo.ip === "0.0.0.0" || listenInfo.ip === "::" ? "127.0.0.1" : listenInfo.ip;
   const volumePercent = settings.get("volume");
   const volumeDecimal = Math.max(0, Math.min(100, volumePercent)) / 100;
+  const fastStart = settings.get("fastStart") !== false;
   debugLog(`Spawning ffmpeg → rtp://${rtpTargetHost}:${rtpPort} (SSRC=${ssrc}, volume=${volumePercent}%/${volumeDecimal})`);
 
   const ffmpegArgs = [
@@ -65,6 +79,12 @@ export async function playAudio(
     "-hide_banner",
     "-nostats",
     "-loglevel", settings.get("debug") ? "verbose" : "warning",
+    // Zwei wählbare Startmodi (Einstellung "fastStart"):
+    //  - an  (Standard): kein Probe-Puffer, Low-Delay-Encoder-Profil → Intro
+    //    beginnt früher (spürbar bei kurzen MP3s).
+    //  - aus: exakt das alte Verhalten, falls ein Player mit dem Low-Delay-
+    //    Profil Probleme macht.
+    ...(fastStart ? ["-fflags", "nobuffer", "-flags", "low_delay", "-probesize", "32", "-analyzeduration", "0"] : []),
     "-re",
     "-i", mp3Path,
     "-vn",
@@ -73,13 +93,19 @@ export async function playAudio(
     "-ar", "48000",
     "-ac", "2",
     "-b:a", "192k",
-    "-application", "audio",
+    "-application", fastStart ? "lowdelay" : "audio",
     "-payload_type", "111",
     "-ssrc", String(ssrc),
     "-f", "rtp",
     `rtp://${rtpTargetHost}:${rtpPort}?pkt_size=1200`,
   ];
   debugLog(`ffmpeg args: ${ffmpegArgs.slice(1).join(" ")}`);
+
+  const leadInMs = resolveLeadIn(settings.get("leadInMs"));
+  if (leadInMs > 0) {
+    debugLog(`Lead-in ${leadInMs} ms — listening for a consumer before the first packet`);
+    await new Promise((resolve) => setTimeout(resolve, leadInMs));
+  }
 
   const ffmpeg = Bun.spawn({
     cmd: ffmpegArgs,
@@ -98,9 +124,21 @@ export async function playAudio(
   });
   debugLog(`Stream registered`);
 
-  producer.on("score", (score: unknown) => {
+  // mediasoup exposes producer events on `producer.observer`; a host wrapper
+  // may offer `.on` directly. Attach to whichever exists so a missing method
+  // cannot abort playback after ffmpeg already started.
+  const onScore = (score: unknown) => {
     debugLog(`Producer score: ${JSON.stringify(score)}`);
-  });
+  };
+  try {
+    const direct = (producer as { on?: unknown }).on;
+    if (typeof direct === "function") {
+      (producer as { on: (event: string, handler: (score: unknown) => void) => void }).on("score", onScore);
+    } else {
+      (producer as { observer?: { on?: (event: string, handler: (score: unknown) => void) => void } })
+        .observer?.on?.("score", onScore);
+    }
+  } catch { /* diagnostics only */ }
 
   setTimeout(async () => {
     try {
