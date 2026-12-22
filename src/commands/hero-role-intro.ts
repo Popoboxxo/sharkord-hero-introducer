@@ -3,6 +3,8 @@ import type { PluginState } from "../types";
 import { resolveAudioFile } from "../services/audio-resolution";
 import { readJsonFile, writeJsonFile } from "../utils/json-io";
 
+const MANAGE_PLUGINS = "MANAGE_PLUGINS" as import("@sharkord/plugin-sdk").Permission;
+
 /**
  * Gruppen-Intro: ein Intro je Rolle. Greift für jedes Mitglied, das kein
  * eigenes Intro hat (Reihenfolge der Rollen des Nutzers).
@@ -12,6 +14,7 @@ export function registerHeroRoleIntroCommands(state: PluginState): void {
 
   ctx.commands.register({
     name: "hero-set-role",
+    requires: MANAGE_PLUGINS,
     description: "Assign a group (role) intro. Usage: /hero-set-role <roleId>[,<roleId>] <audioFileName>",
     args: [
       { name: "roleIds", type: "string", description: "Role id(s), comma separated.", required: true, sensitive: false },
@@ -35,6 +38,7 @@ export function registerHeroRoleIntroCommands(state: PluginState): void {
 
   ctx.commands.register({
     name: "hero-remove-role",
+    requires: MANAGE_PLUGINS,
     description: "Remove a group (role) intro. Usage: /hero-remove-role <roleId>[,<roleId>]",
     args: [
       { name: "roleIds", type: "string", description: "Role id(s), comma separated.", required: true, sensitive: false },
@@ -53,6 +57,7 @@ export function registerHeroRoleIntroCommands(state: PluginState): void {
 
   ctx.commands.register({
     name: "hero-list-roles",
+    requires: MANAGE_PLUGINS,
     description: "List all group (role) intro mappings.",
     args: [],
     async executes() {

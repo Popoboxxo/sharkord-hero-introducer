@@ -4,6 +4,8 @@ import path from "path";
 import fs from "fs/promises";
 import { Database } from "bun:sqlite";
 
+const MANAGE_PLUGINS = "MANAGE_PLUGINS" as import("@sharkord/plugin-sdk").Permission;
+
 interface AudioFileRow {
   name: string;
   original_name: string | null;
@@ -53,6 +55,7 @@ export function registerHeroSearchMusicCommand(state: PluginState): void {
 
   ctx.commands.register({
     name: "hero-search-music",
+    requires: MANAGE_PLUGINS,
     description: "Search chat attachments for audio files and add them to the music library.",
     args: [],
     async executes(invokerCtx: TInvokerContext) {

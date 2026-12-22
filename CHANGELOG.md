@@ -1,3 +1,18 @@
+## [0.4.6] - 2026-12-22
+
+### Added
+
+- **ffmpeg self-provisioning**: when no usable ffmpeg exists (plugin `bin/`
+  directory, then PATH), a pinned static build (release b6.1.1, sha256 + byte
+  length verified, atomic rename into `<dataPath>/bin/`) is installed in the
+  background and picked up for playback once ready.
+- **Permissions on admin commands**: `hero-set`, `hero-remove`, `hero-list`,
+  `hero-files`, `hero-set-role`, `hero-remove-role`, `hero-list-roles`,
+  `hero-diagnose`, `hero-dump-context`, `hero-search-music` now declare
+  `requires: MANAGE_PLUGINS` (host permission page still overrides). User
+  commands (`hero-play-me`, `hero-set-me`, `hero-reset-me`, `hero-volume`,
+  `hero-play`, `hero-play-song`, `hero-stop`) stay open.
+
 ## [0.4.5] - 2026-12-22
 
 ### Added

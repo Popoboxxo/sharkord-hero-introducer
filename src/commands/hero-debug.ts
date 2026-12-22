@@ -1,12 +1,15 @@
 import type { TInvokerContext } from "@sharkord/plugin-sdk";
 import type { PluginState } from "../types";
 
+const MANAGE_PLUGINS = "MANAGE_PLUGINS" as import("@sharkord/plugin-sdk").Permission;
+
 export function registerHeroDebugCommand(state: PluginState): void {
   const { ctx, debugLog } = state;
 
   // No contract generic: without one, args are `unknown` and must be narrowed.
   ctx.commands.register({
     name: "hero-dump-context",
+    requires: MANAGE_PLUGINS,
     description: "(Debug) Dump the invoker context and args to the log.",
     args: [
       { name: "testArg", type: "string", description: "A test argument to see how args are passed.", required: false, sensitive: false },

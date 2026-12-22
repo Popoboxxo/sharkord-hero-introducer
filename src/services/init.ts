@@ -1,4 +1,5 @@
 import fs from "fs/promises";
+import { ffmpegBuildForHost, installFfmpeg, probeFfmpeg } from "./ffmpeg-install";
 import path from "path";
 import type { PluginContext, TUpgradeInfo, UpgradePluginContext } from "@sharkord/plugin-sdk";
 import type { PluginState, HeroSettings } from "../types";
@@ -170,7 +171,7 @@ export async function initializePluginState(ctx: PluginContext): Promise<PluginS
   );
   ctx.log(`User cache loaded: ${userNameCache.size} entries`);
 
-  return {
+  const state: PluginState = {
     ctx,
     settings: heroSettings,
     dataDir,
@@ -188,4 +189,22 @@ export async function initializePluginState(ctx: PluginContext): Promise<PluginS
     userNameCache,
     debugLog,
   };
+
+  // No usable ffmpeg (plugin bin directory, then PATH): fetch the pinned
+  // static build in the background and pick it up once it is in place.
+  if (ffmpegCmd === "ffmpeg" && ffmpegBuildForHost() && !probeFfmpeg("ffmpeg").ok) {
+    void installFfmpeg({
+      dataPath: ctx.dataPath,
+      onLog: (message: string) => ctx.log(`[ffmpeg-install] ${message}`),
+    }).then((result) => {
+      if (result.ok) {
+        state.ffmpegCmd = result.path;
+        ctx.log(`Hero Introducer: ffmpeg installed at ${result.path}`);
+      } else {
+        ctx.error(`Hero Introducer: ffmpeg install failed: ${result.message}`);
+      }
+    });
+  }
+
+  return state;
 }
