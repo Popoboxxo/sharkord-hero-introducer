@@ -1,5 +1,5 @@
 import fs from "fs/promises";
-import { ffmpegBuildForHost, isInstallArmed, installFfmpeg, probeFfmpeg, resolveFfmpegBin } from "./dependency-install";
+import { ffmpegBuildForHost, ffprobeBuildForHost, isInstallArmed, installFfmpeg, probeFfmpeg, resolveFfmpegBin } from "./dependency-install";
 import { clampNumber } from "../utils/numbers";
 import path from "path";
 import type { PluginContext, TUpgradeInfo, UpgradePluginContext } from "@sharkord/plugin-sdk";
@@ -186,6 +186,20 @@ name: "Download-Timeout (Minuten)",
 description: "Maximale Wartezeit pro Download in /hero-install-deps; Werte ausserhalb 1-60 fallen auf 10 zurueck.",
       type: "number",
       defaultValue: 10,
+    },
+    {
+      key: "ffprobeDownloadUrl",
+      name: "ffprobe Download-URL (empfohlen)",
+      description: "Gepinnte ffprobe-Download-URL (gleiches Release wie ffmpeg), vorbelegt fuer die Server-Plattform.",
+      type: "string",
+      defaultValue: ffprobeBuildForHost()?.url ?? "",
+    },
+    {
+      key: "ffprobeDownloadSha256",
+      name: "ffprobe SHA-256",
+      description: "Erwartete SHA-256 der ffprobe-Datei; bei Abweichung wird nichts geschrieben.",
+      type: "string",
+      defaultValue: ffprobeBuildForHost()?.sha256 ?? "",
     },
   ] as const));
 

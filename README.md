@@ -182,6 +182,15 @@ These can be changed in the Sharkord UI under **Plugins > Hero Introducer > Sett
 | `oncePerDay` | boolean | `true` | When `true`, each user is greeted at most once per calendar day. |
 | `debug` | boolean | `false` | When `true`, detailed debug information is logged (user joins, mapping lookups, playback steps). |
 | `volume` | number | `25` | Playback volume (0-100%). Applied server-side via ffmpeg audio filter. |
+| `leadInMs` | number | `2500` | Delay between creating the intro stream and starting ffmpeg (clamped 0-60000). |
+| `fastStart` | boolean | `true` | Low-latency intro start (no probe buffer, low-delay Opus profile). |
+| `ffmpegPath` | string | `""` | Optional ffmpeg override; empty = plugin `bin/ffmpeg`, then PATH. |
+| `dependencyInstall` | string | `""` | Safety gate for `/hero-install-deps`: exactly `install` (auto-cleared on success). |
+| `ffmpegDownloadUrl` | string | pinned per platform | Raw ffmpeg-static b6.1.1 asset URL. |
+| `ffmpegDownloadSha256` | string | pinned per platform | Expected SHA-256; nothing is written on mismatch. |
+| `ffprobeDownloadUrl` | string | pinned per platform | Raw ffprobe-static b6.1.1 asset URL. |
+| `ffprobeDownloadSha256` | string | pinned per platform | Expected SHA-256; nothing is written on mismatch. |
+| `ffmpegTimeoutMin` | number | `10` | Download timeout in minutes (1-60, else 10). |
 
 ---
 

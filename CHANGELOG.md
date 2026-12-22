@@ -1,5 +1,12 @@
 ## [0.4.7] - 2026-12-22
 
+## [0.4.9] - 2026-12-22
+
+### Added
+
+- Settings `ffprobeDownloadUrl` and `ffprobeDownloadSha256` (pinned raw ffprobe-static b6.1.1 defaults); `/hero-install-deps` passes them to the verifier.
+- README settings table documents all settings; `DEPENDENCIES.md` canonical table + guard test (`tests/unit/dependencies-doc.test.ts`).
+
 ## [0.4.8] - 2026-12-22
 
 ### Changed
