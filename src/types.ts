@@ -30,6 +30,7 @@ export type HeroSettings = {
   get(key: "volume"): number;
   set(key: "volume", value: number): void;
   get(key: "leadInMs"): number;
+  get(key: "fastStart"): boolean;
 };
 
 export interface PluginState {

@@ -1,3 +1,14 @@
+## [Unreleased]
+
+### Fixed
+
+- Playback: RTP destination falls back to 127.0.0.1 when the listen address is
+  a wildcard (`0.0.0.0` / `::`)
+- Playback: producer score diagnostics attach to `producer.observer` when the
+  producer has no `.on`, instead of throwing after ffmpeg already started
+- Types: `fastStart` added to the typed settings contract (it was registered
+  but missing from `HeroSettings`, breaking `tsc`)
+
 # Changelog
 
 All notable changes to sharkord-hero-introducer are documented here.

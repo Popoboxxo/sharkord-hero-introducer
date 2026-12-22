@@ -66,7 +66,9 @@ export async function playAudio(
   const rtpPort = transport.tuple.localPort;
   debugLog(`Transport created — port=${rtpPort}, SSRC=${ssrc}, producerId=${producer.id}`);
 
-  const rtpTargetHost = listenInfo.ip;
+  // A wildcard listen address is not a valid destination for RTP packets;
+  // send to loopback in that case (same rule as vid-with-friends).
+  const rtpTargetHost = listenInfo.ip === "0.0.0.0" || listenInfo.ip === "::" ? "127.0.0.1" : listenInfo.ip;
   const volumePercent = settings.get("volume");
   const volumeDecimal = Math.max(0, Math.min(100, volumePercent)) / 100;
   const fastStart = settings.get("fastStart") !== false;
@@ -122,9 +124,21 @@ export async function playAudio(
   });
   debugLog(`Stream registered`);
 
-  producer.on("score", (score: unknown) => {
+  // mediasoup exposes producer events on `producer.observer`; a host wrapper
+  // may offer `.on` directly. Attach to whichever exists so a missing method
+  // cannot abort playback after ffmpeg already started.
+  const onScore = (score: unknown) => {
     debugLog(`Producer score: ${JSON.stringify(score)}`);
-  });
+  };
+  try {
+    const direct = (producer as { on?: unknown }).on;
+    if (typeof direct === "function") {
+      (producer as { on: (event: string, handler: (score: unknown) => void) => void }).on("score", onScore);
+    } else {
+      (producer as { observer?: { on?: (event: string, handler: (score: unknown) => void) => void } })
+        .observer?.on?.("score", onScore);
+    }
+  } catch { /* diagnostics only */ }
 
   setTimeout(async () => {
     try {
