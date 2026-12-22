@@ -1,4 +1,5 @@
 import type { TInvokerContext } from "@sharkord/plugin-sdk";
+import { ADMIN_ONLY_MESSAGE, isPluginAdmin } from "../utils/permissions";
 import type { PluginState } from "../types";
 import { resolveAudioFile } from "../services/audio-resolution";
 import { readJsonFile, writeJsonFile } from "../utils/json-io";
@@ -21,6 +22,7 @@ export function registerHeroManagementCommands(state: PluginState): void {
       { name: "audioFileName", type: "string", description: "Audio file name (with or without extension, e.g. 'john-intro' or 'john-intro.mp3').", required: true, sensitive: false },
     ],
     async executes(_invokerCtx: TInvokerContext, rawArgs: unknown) {
+      if (!(await isPluginAdmin(ctx, _invokerCtx.userId))) return ADMIN_ONLY_MESSAGE;
       const { displayName, audioFileName } = rawArgs as { displayName: string; audioFileName: string };
       debugLog(`/hero-set called — displayName="${displayName}", audioFileName="${audioFileName}"`);
       if (!displayName || !audioFileName) {
@@ -45,6 +47,7 @@ export function registerHeroManagementCommands(state: PluginState): void {
       { name: "displayName", type: "string", description: "The display name of the user whose intro mapping should be removed.", required: true, sensitive: false },
     ],
     async executes(_invokerCtx: TInvokerContext, rawArgs: unknown) {
+      if (!(await isPluginAdmin(ctx, _invokerCtx.userId))) return ADMIN_ONLY_MESSAGE;
       const { displayName } = rawArgs as { displayName: string };
       debugLog(`/hero-remove called — displayName="${displayName}"`);
       const musicMap = await readJsonFile<MusicMap>(musicMapFile, {});
@@ -63,6 +66,7 @@ export function registerHeroManagementCommands(state: PluginState): void {
     description: "List all configured DisplayName → audio file mappings.",
     args: [],
     async executes(invokerCtx: TInvokerContext) {
+      if (!(await isPluginAdmin(ctx, invokerCtx.userId))) return ADMIN_ONLY_MESSAGE;
       debugLog(`/hero-list called by userId=${invokerCtx.userId}`);
       const musicMap = await readJsonFile<MusicMap>(musicMapFile, {});
       const entries = Object.entries(musicMap);
@@ -80,6 +84,7 @@ export function registerHeroManagementCommands(state: PluginState): void {
     description: "List all available audio files (.mp3, .mpeg) in the music directory.",
     args: [],
     async executes(invokerCtx: TInvokerContext) {
+      if (!(await isPluginAdmin(ctx, invokerCtx.userId))) return ADMIN_ONLY_MESSAGE;
       debugLog(`/hero-files called by userId=${invokerCtx.userId}`);
       let files: string[];
       try {

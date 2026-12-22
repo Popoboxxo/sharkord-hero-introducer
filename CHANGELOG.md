@@ -1,3 +1,19 @@
+## [0.4.7] - 2026-12-22
+
+### Changed
+
+- **Dependency schema matches the plugin suite**: new settings `ffmpegPath`
+  (override), `dependencyInstall` (gate, must be `install`), `ffmpegDownloadUrl`,
+  `ffmpegDownloadSha256` (pinned raw ffmpeg-static b6.1.1 assets) and
+  `ffmpegTimeoutMin` (1-60, default 10); new admin command `/hero-install-deps`
+  (MANAGE_PLUGINS, ephemeral) installs ffmpeg + ffprobe into `<dataPath>/bin`
+  after HTTPS/SHA-256/`-version` checks and clears the gate on success.
+- Automatic ffmpeg download on load now requires the armed gate; without it the
+  log points to `/hero-install-deps`.
+- Admin commands (`hero-set/remove/list/files`, `hero-diagnose`,
+  `hero-dump-context`, `hero-search-music`, role commands) now also verify
+  MANAGE_PLUGINS inside the handler via shared `utils/permissions.ts`.
+
 ## [0.4.6] - 2026-12-22
 
 ### Added

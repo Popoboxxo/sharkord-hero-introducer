@@ -10,6 +10,7 @@ import { registerHeroSearchMusicCommand } from "./commands/hero-search-music";
 import { registerHeroDiagnoseCommand } from "./commands/hero-diagnose";
 import { registerHeroDebugCommand } from "./commands/hero-debug";
 import { registerHeroVolumeCommand } from "./commands/hero-volume";
+import { registerHeroInstallDepsCommand } from "./commands/hero-install-deps";
 import { registerHeroSelfServiceActions } from "./actions/hero-self-service";
 import { readJsonFile } from "./utils/json-io";
 import type { MusicMap } from "./types";
@@ -31,6 +32,7 @@ export async function onLoad(ctx: PluginContext) {
   registerHeroDiagnoseCommand(state);
   registerHeroDebugCommand(state);
   registerHeroVolumeCommand(state);
+  registerHeroInstallDepsCommand(state);
 
   // Server action consumed by the client UI (status badge / admin panel).
   ctx.actions.register({

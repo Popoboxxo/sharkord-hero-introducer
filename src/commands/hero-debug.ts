@@ -1,4 +1,5 @@
 import type { TInvokerContext } from "@sharkord/plugin-sdk";
+import { ADMIN_ONLY_MESSAGE, isPluginAdmin } from "../utils/permissions";
 import type { PluginState } from "../types";
 
 const MANAGE_PLUGINS = "MANAGE_PLUGINS" as import("@sharkord/plugin-sdk").Permission;
@@ -15,6 +16,7 @@ export function registerHeroDebugCommand(state: PluginState): void {
       { name: "testArg", type: "string", description: "A test argument to see how args are passed.", required: false, sensitive: false },
     ],
     async executes(invokerCtx: TInvokerContext, args: unknown) {
+      if (!(await isPluginAdmin(ctx, invokerCtx.userId))) return ADMIN_ONLY_MESSAGE;
       debugLog(`/hero-dump-context called`);
       const params: unknown[] = [invokerCtx, args];
       const dump = params.map((p, i) => `param[${i}]: ${JSON.stringify(p, null, 2)}`).join("\n\n");
