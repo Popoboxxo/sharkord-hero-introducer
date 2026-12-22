@@ -26,7 +26,7 @@ export type VoiceChannelGuardResult =
 
 export type HeroSettings = {
   get(key: "oncePerDay"): boolean;
-  get(key: "ffmpegPath" | "dependencyInstall" | "ffmpegDownloadUrl" | "ffmpegDownloadSha256"): string;
+  get(key: "ffmpegPath" | "dependencyInstall" | "ffmpegDownloadUrl" | "ffmpegDownloadSha256" | "ffprobeDownloadUrl" | "ffprobeDownloadSha256"): string;
   get(key: "ffmpegTimeoutMin"): number;
   set(key: "dependencyInstall", value: string): void;
   get(key: "debug"): boolean;

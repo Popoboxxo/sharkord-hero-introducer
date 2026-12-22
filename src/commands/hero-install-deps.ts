@@ -45,7 +45,7 @@ export function registerHeroInstallDepsCommand(state: PluginState): void {
       else lines.push(`ffmpeg: FAILED - ${ff.message}`);
 
       if (ff.ok) {
-        const fp = await installFfprobe({ dataPath: ctx.dataPath, timeoutMs, fetchImpl }).catch((err) => ({
+        const fp = await installFfprobe({ dataPath: ctx.dataPath, timeoutMs, fetchImpl, url: settings.get("ffprobeDownloadUrl"), sha256: settings.get("ffprobeDownloadSha256") }).catch((err) => ({
           ok: false as const,
           message: String(err),
         }));
