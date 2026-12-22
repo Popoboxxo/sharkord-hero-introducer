@@ -4,6 +4,7 @@ import { registerVoiceEvents } from "./handlers/voice-events";
 import { registerUserEvents } from "./handlers/user-events";
 import { registerHeroPlaybackCommands } from "./commands/hero-playback";
 import { registerHeroManagementCommands } from "./commands/hero-management";
+import { registerHeroRoleIntroCommands } from "./commands/hero-role-intro";
 import { registerHeroUserCommands } from "./commands/hero-user";
 import { registerHeroSearchMusicCommand } from "./commands/hero-search-music";
 import { registerHeroDiagnoseCommand } from "./commands/hero-diagnose";
@@ -24,6 +25,7 @@ export async function onLoad(ctx: PluginContext) {
   registerUserEvents(state);
   registerHeroPlaybackCommands(state);
   registerHeroManagementCommands(state);
+  registerHeroRoleIntroCommands(state);
   registerHeroUserCommands(state);
   registerHeroSearchMusicCommand(state);
   registerHeroDiagnoseCommand(state);

@@ -107,6 +107,9 @@ All commands are prefixed with `/hero-` and executed in chat.
 | `/hero-set` | `<displayName> <audioFileName>` | Map an audio file to a user by display name. |
 | `/hero-remove` | `<displayName>` | Remove the intro mapping for a display name. |
 | `/hero-list` | -- | Show all configured display name to audio file mappings. |
+| `/hero-set-role` | `<roleId>[,<roleId>] <audioFileName>` | Assign a **group intro** to one or more roles. Used for members without an own intro mapping (first matching role wins). |
+| `/hero-remove-role` | `<roleId>[,<roleId>]` | Remove the group intro of one or more roles. |
+| `/hero-list-roles` | -- | List all group (role) intro mappings. |
 | `/hero-files` | -- | List all available audio files (`.mp3`, `.mpeg`) in the music directory. |
 
 ### Playback Commands

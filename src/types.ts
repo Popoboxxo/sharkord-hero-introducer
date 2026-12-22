@@ -40,6 +40,8 @@ export interface PluginState {
   musicDir: string;
   musicMapFile: string;
   dailyGreetsFile: string;
+  /** roleId (string) → audio file name; used when a user has no own intro. */
+  roleMapFile: string;
   userCacheFile: string;
   ffmpegCmd: string;
   activeSessions: Map<string, PlaybackSession>;

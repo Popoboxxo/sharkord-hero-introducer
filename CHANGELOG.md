@@ -1,3 +1,13 @@
+## [0.4.5] - 2026-12-22
+
+### Added
+
+- **Group intros per role**: `/hero-set-role <roleId>[,<roleId>] <audioFileName>`,
+  `/hero-remove-role <roleId>[,<roleId>]` and `/hero-list-roles`
+  (`data/role-intros.json`). A user without an own intro mapping gets the intro
+  of the first of their roles that has one; own intro always wins.
+- **Discoverability**: page labelled **Hero Introducer** instead of "Intros".
+
 ## [0.4.4] - 2026-12-22
 
 ### Fixed

@@ -105,6 +105,7 @@ export async function initializePluginState(ctx: PluginContext): Promise<PluginS
   const musicDir = path.join(ctx.dataPath, "music");
   const musicMapFile = path.join(dataDir, "music-map.json");
   const dailyGreetsFile = path.join(dataDir, "daily-greets.json");
+  const roleMapFile = path.join(dataDir, "role-intros.json");
   const userCacheFile = path.join(dataDir, "user-cache.json");
 
   await fs.mkdir(dataDir, { recursive: true });
@@ -176,6 +177,7 @@ export async function initializePluginState(ctx: PluginContext): Promise<PluginS
     musicDir,
     musicMapFile,
     dailyGreetsFile,
+    roleMapFile,
     userCacheFile,
     ffmpegCmd,
     activeSessions: new Map(),

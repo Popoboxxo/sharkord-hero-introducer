@@ -59,7 +59,18 @@ export function registerVoiceEvents(state: PluginState): void {
       }
 
       const musicMap = await readJsonFile<MusicMap>(musicMapFile, {});
-      const audioFileName = musicMap[username];
+      // Gruppen-Intro: a user without an own mapping falls back to the intro
+      // configured for one of their roles (first match in role order).
+      let audioFileName = musicMap[username];
+      if (!audioFileName) {
+        const roleMap = await readJsonFile<Record<string, string>>(state.roleMapFile, {});
+        const user = await ctx.users.get(userId).catch(() => undefined);
+        const roleId = (user?.roleIds ?? []).map(String).find((id) => roleMap[id]);
+        if (roleId) {
+          audioFileName = roleMap[roleId];
+          debugLog(`Using role intro ${audioFileName} (role ${roleId}) for "${username}"`);
+        }
+      }
       if (!audioFileName) {
         debugLog(`Auto-intro skipped for "${username}" — no mapping found`);
         return;
