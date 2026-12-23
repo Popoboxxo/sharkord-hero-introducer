@@ -81,6 +81,15 @@ export interface MockPluginContext {
   ui: {
     enable: ReturnType<typeof mock>;
   };
+  channels: {
+    list: ReturnType<typeof mock>;
+  };
+  messages: {
+    list: ReturnType<typeof mock>;
+  };
+  files: {
+    getPath: ReturnType<typeof mock>;
+  };
   actions: {
     register: ReturnType<typeof mock>;
     voice: {
@@ -230,6 +239,15 @@ export function createMockPluginContext(
     },
     ui: {
       enable: mock(() => {}),
+    },
+    channels: {
+      list: mock(async () => []),
+    },
+    messages: {
+      list: mock(async () => []),
+    },
+    files: {
+      getPath: mock(async () => undefined),
     },
     actions: {
       register: mock(() => {}),
