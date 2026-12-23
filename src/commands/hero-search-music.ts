@@ -1,55 +1,28 @@
-import type { TInvokerContext } from "@sharkord/plugin-sdk";
+import type { TInvokerContext, TFile } from "@sharkord/plugin-sdk";
 import { ADMIN_ONLY_MESSAGE, isPluginAdmin } from "../utils/permissions";
 import type { PluginState } from "../types";
 import path from "path";
 import fs from "fs/promises";
-import { Database } from "bun:sqlite";
 
 const MANAGE_PLUGINS = "MANAGE_PLUGINS" as import("@sharkord/plugin-sdk").Permission;
 
-interface AudioFileRow {
-  name: string;
-  original_name: string | null;
-  mime_type: string;
-  extension: string;
-}
+const PAGE_LIMIT = 100;
 
 /**
- * TODO(decision): reading the host's db.sqlite/public/ from next to the plugin
- * folder is NOT a persistence location and is functionally questionable:
- *  - the plugin folder is rewritten by an update;
- *  - the layout "<plugin>/../.." is an assumption about the host install tree;
- *  - in SDK 2 the supported way is ctx.files.getPath(fileId) plus
- *    ctx.messages.list({ channelId }) instead of touching the host DB.
- * This is kept as-is (path untouched) until that decision is made, but it
- * fails with a clear message instead of a cryptic SQLite error when the
- * paths do not exist.
+ * Decision (2026-12-23): chat attachments are found through the SDK 2 APIs
+ * (`ctx.channels.list()`, `ctx.messages.list({ channelId })`,
+ * `ctx.files.getPath(fileId)`) instead of reading the host's `db.sqlite` /
+ * `public/` from next to the plugin folder. The host tree is not a
+ * persistence location (updates rewrite the plugin folder and the
+ * `<plugin>/../..` layout is an assumption about the host install tree).
+ * Files are copied into the plugin's own `musicDir` (under `dataPath`),
+ * which is the supported persistence location.
  */
-async function resolveHostPaths(installPath: string): Promise<{ dbPath: string; publicDir: string }> {
-  const dbPath = path.join(installPath, "..", "..", "db.sqlite");
-  const publicDir = path.join(installPath, "..", "..", "public");
-
-  const check = async (p: string): Promise<string | undefined> =>
-    fs.access(p).then(() => undefined).catch(() => p);
-
-  const missingDb = await check(dbPath);
-  if (missingDb) {
-    throw new Error(
-      `Sharkord database not found at "${dbPath}". ` +
-        `The plugin cannot read chat attachments without it.`,
-    );
-  }
-  const missingPublic = await check(publicDir);
-  if (missingPublic) {
-    throw new Error(
-      `Sharkord public folder not found at "${publicDir}". ` +
-        `Attachment files cannot be resolved without it.`,
-    );
-  }
-
-  return { dbPath, publicDir };
+export function isAudioFile(file: Pick<TFile, "mimeType" | "extension">): boolean {
+  const mime = (file.mimeType ?? "").toLowerCase();
+  const ext = (file.extension ?? "").toLowerCase();
+  return mime === "audio/mpeg" || mime === "audio/mp3" || ["mp3", "mpeg", ".mp3", ".mpeg"].includes(ext);
 }
-
 
 export function registerHeroSearchMusicCommand(state: PluginState): void {
   const { ctx, musicDir, debugLog } = state;
@@ -64,54 +37,53 @@ export function registerHeroSearchMusicCommand(state: PluginState): void {
       if (!(await isPluginAdmin(ctx, invokerCtx.userId))) return ADMIN_ONLY_MESSAGE;
       debugLog(`/hero-search-music called by userId=${invokerCtx.userId}`);
 
-      let dbPath: string;
-      let publicDir: string;
+      let channels: Array<{ id: number; type: string }>;
       try {
-        // The plugin's install folder: read-only source for the host tree next
-        // to it (see the TODO on resolveHostPaths).
-        const { path: installPath } = ctx;
-        ({ dbPath, publicDir } = await resolveHostPaths(installPath));
+        channels = await ctx.channels.list() as Array<{ id: number; type: string }>;
       } catch (err) {
-        const errorMsg = String(err instanceof Error ? err.message : err);
+        const errorMsg = `Failed to list channels: ${String(err)}`;
         ctx.error(`/hero-search-music: ${errorMsg}`);
         return errorMsg;
       }
 
-      debugLog(`hero-search-music: dbPath=${dbPath}, publicDir=${publicDir}, musicDir=${musicDir}`);
-
-      let rows: AudioFileRow[];
-
-      try {
-        const db = new Database(dbPath, { readonly: true });
-        rows = db.query(`
-          SELECT DISTINCT f.name, f.original_name, f.mime_type, f.extension
-          FROM files f
-          INNER JOIN message_files mf ON mf.fileId = f.id
-          WHERE f.mime_type IN ('audio/mpeg', 'audio/mp3')
-             OR LOWER(f.extension) IN ('.mp3', '.mpeg', 'mp3', 'mpeg')
-        `).all() as AudioFileRow[];
-        db.close();
-        debugLog(`hero-search-music: query returned ${rows.length} row(s)`);
-      } catch (err) {
-        const errorMsg = `Failed to read database at "${dbPath}": ${String(err)}`;
-        ctx.error(`/hero-search-music: ${errorMsg}`);
-        return errorMsg;
+      const seenIds = new Set<number>();
+      const found: TFile[] = [];
+      for (const channel of channels.filter((c) => c.type === "TEXT")) {
+        let before: number | undefined;
+        while (true) {
+          let messages: Array<{ id: number; files?: TFile[] }>;
+          try {
+            messages = await ctx.messages.list({ channelId: channel.id, limit: PAGE_LIMIT, before }) as Array<{ id: number; files?: TFile[] }>;
+          } catch (err) {
+            ctx.error(`/hero-search-music: messages.list failed for channel ${channel.id}: ${String(err)}`);
+            break;
+          }
+          if (messages.length === 0) break;
+          for (const message of messages) {
+            for (const file of message.files ?? []) {
+              if (seenIds.has(file.id)) continue;
+              if (!isAudioFile(file)) continue;
+              seenIds.add(file.id);
+              found.push(file);
+            }
+          }
+          if (messages.length < PAGE_LIMIT) break;
+          before = messages[messages.length - 1].id;
+        }
       }
+
+      debugLog(`hero-search-music: found ${found.length} audio file(s) across ${channels.length} channel(s)`);
 
       let copied = 0;
       let skipped = 0;
       const copiedFiles: string[] = [];
       const skippedFiles: string[] = [];
 
-      for (const row of rows) {
-        const destName = (row.original_name && row.original_name.trim().length > 0)
-          ? row.original_name.trim()
-          : row.name;
-
-        const srcPath = path.join(publicDir, row.name);
+      for (const file of found) {
+        const destName = (file.originalName && file.originalName.trim().length > 0)
+          ? file.originalName.trim()
+          : file.name;
         const destPath = path.join(musicDir, destName);
-
-        debugLog(`hero-search-music: processing row name="${row.name}", original_name="${row.original_name ?? "null"}", destName="${destName}"`);
 
         try {
           await fs.access(destPath);
@@ -123,23 +95,27 @@ export function registerHeroSearchMusicCommand(state: PluginState): void {
           // proceed
         }
 
-        const srcFile = Bun.file(srcPath);
-        const srcExists = await srcFile.exists();
-        if (!srcExists) {
-          ctx.log(`[WARN] hero-search-music: source file not found, skipping — "${srcPath}"`);
-          debugLog(`hero-search-music: source not found: ${srcPath}`);
+        const srcPath = await ctx.files.getPath(file.id).catch(() => undefined);
+        if (!srcPath) {
+          ctx.log(`[WARN] hero-search-music: no path for file id ${file.id}, skipping`);
           skipped++;
-          skippedFiles.push(`${destName} (source missing: ${row.name})`);
+          skippedFiles.push(`${destName} (source missing: ${file.name})`);
           continue;
         }
-
+        const srcFile = Bun.file(srcPath);
+        if (!(await srcFile.exists())) {
+          ctx.log(`[WARN] hero-search-music: source file not found, skipping — "${srcPath}"`);
+          skipped++;
+          skippedFiles.push(`${destName} (source missing: ${file.name})`);
+          continue;
+        }
         try {
           await Bun.write(destPath, srcFile);
-          debugLog(`hero-search-music: copied "${row.name}" → "${destName}"`);
+          debugLog(`hero-search-music: copied "${file.name}" → "${destName}"`);
           copied++;
           copiedFiles.push(destName);
         } catch (err) {
-          ctx.error(`hero-search-music: failed to copy "${row.name}" → "${destName}": ${String(err)}`);
+          ctx.error(`hero-search-music: failed to copy "${file.name}" → "${destName}": ${String(err)}`);
           skipped++;
           skippedFiles.push(`${destName} (copy error: ${String(err)})`);
         }
@@ -147,25 +123,18 @@ export function registerHeroSearchMusicCommand(state: PluginState): void {
 
       const lines: string[] = [
         "Search complete.",
-        `Found: ${rows.length} audio file(s) in chat attachments`,
+        `Found: ${found.length} audio file(s) in chat attachments`,
         `Copied: ${copied}`,
         `Skipped (already exists): ${skipped}`,
       ];
-
       if (copiedFiles.length > 0) {
         lines.push("", "Copied files:");
-        for (const f of copiedFiles) {
-          lines.push(`  + ${f}`);
-        }
+        for (const f of copiedFiles) lines.push(`  + ${f}`);
       }
-
       if (skippedFiles.length > 0) {
         lines.push("", "Skipped files:");
-        for (const f of skippedFiles) {
-          lines.push(`  - ${f}`);
-        }
+        for (const f of skippedFiles) lines.push(`  - ${f}`);
       }
-
       const result = lines.join("\n");
       debugLog(`hero-search-music: done — ${result}`);
       return result;
