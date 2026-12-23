@@ -9,6 +9,7 @@ import { useEffect, useState } from "react";
 import type { CSSProperties } from "react";
 import { Badge, Card, IconButton, Panel, List, StatusDot, Button, tokens } from "../ui/kit";
 import { callAction } from "../ui/kit/store";
+import { filterIntroFiles } from "./filter";
 
 const ICON = "🧑‍🎤";
 
@@ -97,7 +98,9 @@ function MyIntroCard() {
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [uploadNotice, setUploadNotice] = useState<string | null>(null);
+  const [filter, setFilter] = useState("");
   const [uploadFailed, setUploadFailed] = useState(false);
+  const visibleFiles = filterIntroFiles(files, filter);
 
   /**
    * Upload from the file picker.
@@ -110,6 +113,11 @@ function MyIntroCard() {
   const upload = async (file: File) => {
     setUploadFailed(false);
     setUploadNotice(null);
+    if (!file.name.toLowerCase().endsWith(".mp3")) {
+      setUploadFailed(true);
+      setUploadNotice(`„${file.name}“ ist kein .mp3 — bitte eine MP3-Datei wählen.`);
+      return;
+    }
     if (file.size > 8 * 1024 * 1024) {
       setUploadFailed(true);
       setUploadNotice(`Datei ist ${(file.size / 1024 / 1024).toFixed(1)} MB — erlaubt sind 8 MB.`);
@@ -254,23 +262,36 @@ function MyIntroCard() {
             </div>
           ) : (
             <div style={{ display: "flex", alignItems: "center", gap: tokens.gap, flexWrap: "wrap" }}>
+              <input
+                type="text"
+                value={filter}
+                onChange={(e) => setFilter(e.currentTarget.value)}
+                placeholder="Dateiname filtern…"
+                aria-label="Intro-Dateien filtern"
+                style={{ ...selectStyle, minWidth: "160px" }}
+              />
               <select
                 aria-label="Intro-Sound"
-                value={selected}
-                disabled={busy}
+                title={visibleFiles.length === 0 ? "Kein Treffer für den Filter" : "Ausgewählter Intro-Sound"}
+                value={visibleFiles.includes(selected) ? selected : ""}
+                disabled={busy || visibleFiles.length === 0}
                 onChange={(e) => setSelected(e.currentTarget.value)}
                 style={selectStyle}
               >
-                {files.map((f) => (
-                  <option key={f} value={f}>
-                    {f}
-                  </option>
-                ))}
+                {visibleFiles.length === 0 ? (
+                  <option value="">Keine Treffer</option>
+                ) : (
+                  visibleFiles.map((f) => (
+                    <option key={f} value={f}>
+                      {f}
+                    </option>
+                  ))
+                )}
               </select>
-              <Button onClick={() => void save()} disabled={busy || !selected}>
+              <Button onClick={() => void save()} disabled={busy || !selected} title={!selected ? "Bitte zuerst einen Sound auswählen" : "Intro speichern"} ariaLabel={selected ? "Intro speichern" : "Speichern (kein Sound ausgewählt)"}>
                 {busy ? "Speichern…" : "Speichern"}
               </Button>
-              <Button variant="danger" onClick={() => void remove()} disabled={busy || current === null}>
+              <Button variant="danger" onClick={() => void remove()} disabled={busy || current === null} title={current === null ? "Kein Intro gesetzt" : "Intro entfernen"} ariaLabel={current === null ? "Intro entfernen (kein Intro gesetzt)" : "Intro entfernen"}>
                 Entfernen
               </Button>
             </div>
