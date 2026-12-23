@@ -1,3 +1,9 @@
+## [0.4.10] - 2026-12-23
+
+### Changed
+
+- `hero-search-music` nutzt jetzt SDK-2-APIs (`channels.list`, `messages.list`, `files.getPath`) statt Host-DB/`public/`-Pfaden; Audiodateien werden dedupliziert ins `musicDir` kopiert.
+
 ## [0.4.7] - 2026-12-22
 
 ## [0.4.9] - 2026-12-22
